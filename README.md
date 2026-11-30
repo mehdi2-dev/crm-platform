@@ -15,14 +15,18 @@ Potansiyel müşteriden satışa kadar tüm süreci yöneten web tabanlı CRM uy
 
 ## Planlanan teknoloji yığını
 
-- **Backend:** Python 3.12, FastAPI, SQLAlchemy 2, Alembic, Pydantic, OpenAPI/Swagger
-- **Veritabanı:** PostgreSQL 16
-- **Mesajlaşma:** RabbitMQ (exchange/routing key, ack, retry, DLQ, Transactional Outbox, idempotent consumer)
-- **Cache ve kilit:** Redis
-- **Frontend:** Vue 3 + Vite
-- **Kimlik:** JWT, rol bazlı erişim kontrolü, kayıt seviyesinde yetki
-- **Gözlemlenebilirlik:** Graylog, servisler arası correlation ID
-- **Altyapı:** Docker Compose, GitHub Actions (test + build)
+- **Backend:** Python 3.12, FastAPI, SQLAlchemy 2.1 (senkron, psycopg3), Alembic, Pydantic 2, OpenAPI/Swagger
+- **Veritabanı:** PostgreSQL 16 (servis başına ayrı veritabanı ve kullanıcı)
+- **Mesajlaşma:** RabbitMQ 4.4 + pika 1.5 (asenkron event'ler: publisher confirms, quorum kuyruk, TTL'li retry, DLQ, Transactional Outbox, idempotent consumer; senkron RPC: teklif PDF önizleme)
+- **Cache ve kilit:** Redis 8
+- **Zamanlanmış işler:** APScheduler 3.11 + PostgreSQL advisory lock
+- **Belgeler:** WeasyPrint (PDF), openpyxl (Excel)
+- **Frontend:** Vue 3 + Vite 8 (Node 24)
+- **Kimlik:** JWT RS256, rol bazlı erişim kontrolü, kayıt seviyesinde yetki
+- **Gözlemlenebilirlik:** JSON log, Graylog 7 (ayrı compose profili), servisler arası correlation ID
+- **Altyapı:** nginx gateway, Docker Compose, uv workspace, GitHub Actions (test + build)
+
+Kararların gerekçeleri için: [docs/mimari/onay-paketi.md](docs/mimari/onay-paketi.md)
 
 ## Klasör yapısı
 

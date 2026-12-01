@@ -23,7 +23,7 @@ jobs:
           version: ${{ env.UV_VERSION }}
           python-version: ${{ env.PYTHON_VERSION }}
           enable-cache: true
-      - run: uv sync --frozen
+      - run: uv sync --frozen --all-packages
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - name: Hexagonal mimari kuralları
@@ -39,7 +39,7 @@ jobs:
           version: ${{ env.UV_VERSION }}
           python-version: ${{ env.PYTHON_VERSION }}
           enable-cache: true
-      - run: uv sync --frozen
+      - run: uv sync --frozen --all-packages
       - run: uv run pytest libs backend/tests/unit
 
   integration:
@@ -70,7 +70,7 @@ jobs:
           version: ${{ env.UV_VERSION }}
           python-version: ${{ env.PYTHON_VERSION }}
           enable-cache: true
-      - run: uv sync --frozen
+      - run: uv sync --frozen --all-packages
       - run: uv run pytest backend/tests/integration
 
   build:

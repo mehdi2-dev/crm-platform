@@ -80,7 +80,7 @@ curl localhost:8000/health/ready    # API: http://localhost:8000/api/docs
 RabbitMQ yönetim arayüzü: http://localhost:15672, e-posta kutusu (Mailpit): http://localhost:8025.
 
 ```bash
-uv sync                                       # bağımlılıklar (uv.lock)
+uv sync --all-packages                        # bağımlılıklar ve workspace paketleri (uv.lock)
 uv run ruff check . && uv run ruff format --check .
 (cd backend && uv run lint-imports)           # hexagonal katman kuralları
 uv run pytest libs backend/tests/unit         # birim testler

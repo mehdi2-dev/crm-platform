@@ -60,6 +60,11 @@ jobs:
         ports: ["5672:5672"]
         options: >-
           --health-cmd "rabbitmq-diagnostics -q ping" --health-interval 10s --health-retries 12
+      redis:
+        image: redis:8-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-retries 20
     env:
       TEST_ADMIN_DATABASE_URL: postgresql+psycopg://postgres:postgres-ci@localhost:5432/postgres
       TEST_AMQP_URL: amqp://crm:rabbit-ci@localhost:5672/%2F

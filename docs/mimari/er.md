@@ -790,7 +790,7 @@ Index: `ix_report_jobs_runnable` (status, created_at) WHERE status IN ('queued',
 | Kullanıcı | Veritabanı | Yetki |
 |---|---|---|
 | `crm_migrator` | crm | Şema sahibi; yalnızca Alembic migration adımı kullanır |
-| `crm_app` | crm | İş tablolarında `SELECT, INSERT, UPDATE`; `audit_logs`, `stock_movements`, `interactions`, `lead_status_history`, `lead_assignments` için yalnızca `SELECT, INSERT`; `DELETE` yalnızca `outbox`, `processed_messages`, `refresh_tokens` |
+| `crm_app` | crm | İş tablolarında `SELECT, INSERT, UPDATE`; `audit_logs`, `stock_movements`, `interactions`, `lead_status_history`, `lead_assignments` için yalnızca `SELECT, INSERT`; `DELETE` yalnızca `outbox`, `processed_messages`, `refresh_tokens`, `role_permissions` (ilişki tablosu; değişiklik audit'e yazılır); `roles` ve `permissions` salt okunur |
 | `notification_migrator`, `pdf_migrator`, `reporting_migrator` | kendi veritabanı | Şema sahibi; yalnızca ilgili `*-migrate` adımı |
 | `notification_app` | notification | Kendi tabloları; `crm`'e `CONNECT` yok |
 | `pdf_app` | pdf | Kendi tabloları; `crm`'e `CONNECT` yok |

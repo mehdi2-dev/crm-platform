@@ -5,7 +5,7 @@ from __future__ import annotations
 from alembic import context
 from sqlalchemy import create_engine
 
-import crm.platform.messaging_tables  # noqa: F401 - tabloları metadata'ya kaydeder
+import crm.platform.models  # noqa: F401 - tüm tabloları metadata'ya kaydeder
 from crm.config import get_settings
 from crm.platform.db import Base
 

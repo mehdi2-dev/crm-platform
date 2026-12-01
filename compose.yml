@@ -11,6 +11,7 @@ x-crm-app: &crm-app
   environment: &crm-env
     CRM_DATABASE_URL: postgresql+psycopg://crm_app:${CRM_APP_PASSWORD}@postgres:5432/crm
     CRM_AMQP_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/%2F
+    CRM_REDIS_URL: redis://redis:6379/0
     CRM_LOG_LEVEL: ${LOG_LEVEL:-INFO}
   depends_on: &crm-deps
     crm-migrate:
@@ -89,6 +90,16 @@ services:
   crm-api:
     <<: *crm-app
     ports: ["127.0.0.1:8000:8000"]
+    environment:
+      <<: *crm-env
+      # Private key yalnızca crm-api'de (ADR-0004). Üretmek için: deploy/scripts/gen-jwt-keys.sh
+      CRM_JWT_PRIVATE_KEY_FILE: /run/secrets/jwt_private.pem
+      CRM_JWT_PUBLIC_KEYS: k1=/run/secrets/jwt_public.pem
+      CRM_COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      CRM_SEED_PASSWORD: ${SEED_PASSWORD:-}
+    volumes:
+      - ./secrets/jwt_private.pem:/run/secrets/jwt_private.pem:ro
+      - ./secrets/jwt_public.pem:/run/secrets/jwt_public.pem:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health/ready', timeout=3)"]
       interval: 10s

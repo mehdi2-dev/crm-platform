@@ -74,7 +74,7 @@ Tüm hatalar `application/problem+json` (RFC 9457):
 | 409 | `insufficient_stock` | Stok yetersiz (satış veya düzeltme) |
 | 409 | `sale_in_progress` | Aynı teklif için satış işlemi sürüyor (Redis ön filtresi) |
 | 409 | `resource_in_use` | Kullanılmış kayıt silinmek isteniyor |
-| 409 | `email_taken` / `sku_taken` | Benzersizlik ihlali |
+| 409 | `email_taken` / `sku_taken` / `team_name_taken` | Benzersizlik ihlali |
 | 409 | `team_manager_conflict` | Kullanıcı zaten başka ekibin yöneticisi / pasife alınacak kullanıcı ekip yöneticisi |
 | 409 | `admin_lockout` | Admin rolünden `roles.manage` kaldırma veya son aktif admini pasife alma |
 | 422 | `validation_error` | Şema/format doğrulaması |
@@ -84,7 +84,8 @@ Tüm hatalar `application/problem+json` (RFC 9457):
 | 422 | `not_stock_tracked` | Hizmet ürününde stok işlemi |
 | 422 | `filter_out_of_scope` | Rapor filtresi kullanıcının kapsamı dışında |
 | 422 | `idempotency_key_reused` | Aynı `Idempotency-Key` farklı bir gövdeyle tekrar gönderildi (rapor talebi) |
-| 422 | `invalid_setting_value` / `weak_password` | Ayar/parola kuralı |
+| 422 | `invalid_setting_value` / `weak_password` | Ayar/parola kuralı (parola: en az 10 karakter, harf ve rakam, en fazla 72 bayt) |
+| 422 | `invalid_current_password` | Parola değiştirmede mevcut parola hatalı |
 | 429 | `too_many_attempts` | Giriş deneme sınırı (`Retry-After` header'ı) |
 | 500 | `internal_error` | Beklenmeyen hata (ayrıntı yalnızca logda, `correlation_id` ile) |
 | 503 | `service_unavailable` | DB erişilemez |
@@ -113,7 +114,7 @@ Tüm hatalar `application/problem+json` (RFC 9457):
 | POST | `/auth/refresh` | cookie | Refresh rotasyonu, yeni access token | 401 `invalid_refresh_token` |
 | POST | `/auth/logout` | oturum | Refresh token ailesini iptal eder, cookie siler → 204 | – |
 | GET | `/auth/me` | oturum | Kullanıcı, rol, ekip, izin listesi | – |
-| PUT | `/auth/me/password` | oturum | `{current_password, new_password}` → 204 | 422 `weak_password`, `validation_error` |
+| PUT | `/auth/me/password` | oturum | `{current_password, new_password}` → 204; tüm refresh token'lar iptal edilir (diğer oturumlar kapanır) | 422 `weak_password`, `invalid_current_password` |
 
 ### 2.2 Kullanıcı, ekip, rol, ayar (identity)
 

@@ -16,7 +16,7 @@ Belge exchange/routing key, acknowledgement, kalıcı mesaj, sınırlı retry ve
 - Quorum `x-delivery-limit=5` ek güvencedir: ack'lenmeden çöken consumer'da zehirli mesaj sonsuz döngüye girmez.
 - Topoloji tek tanımdan idempotent declare edilir; relay başlangıçta tamamını declare eder.
 - DLQ inceleme: Management UI + `dlq list/replay/purge` CLI.
-- **RPC topolojisi** ([ADR-0026](0026-teklif-pdf-onizleme-rpc.md)): durable **direct** exchange `pdf.rpc`; kuyruk `pdf.rpc.render-preview` kalıcı değil, auto-delete, sunucu (`pdf-rpc`) tarafından declare edilir (relay declare etmez). İstek `delivery_mode=1`, `expiration=5000`, `mandatory=True`; yanıt direct reply-to (`amq.rabbitmq.reply-to`). RPC için **retry ve DLQ yoktur**; hata istemciye 503 olarak döner.
+- **RPC topolojisi** ([ADR-0026](0026-teklif-pdf-onizleme-rpc.md)): durable **direct** exchange `pdf.rpc`; kuyruk `pdf.rpc.render-preview` durable + auto-delete classic kuyruk, sunucu (`pdf-rpc`) tarafından declare edilir (relay declare etmez). İstek `delivery_mode=1`, `expiration=5000`, `mandatory=True`; yanıt direct reply-to (`amq.rabbitmq.reply-to`). RPC için **retry ve DLQ yoktur**; hata istemciye 503 olarak döner.
 
 ## Gerekçe
 - Kuyruğun (servis, event) bazında olması bir tüketicinin hatasının diğerlerini etkilemesini önler ve DLQ'ları anlamlı kılar; replay yalnızca ilgili kuyruğa yapılır.

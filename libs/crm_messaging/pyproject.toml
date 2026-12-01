@@ -1,0 +1,23 @@
+[project]
+name = "crm-messaging"
+version = "0.1.0"
+description = "RabbitMQ zarfı, topoloji, onaylı yayıncı, outbox relay, idempotent consumer çatısı, DLQ CLI"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pika>=1.5,<2",
+    "sqlalchemy>=2.0",
+    "crm-common",
+]
+
+[project.scripts]
+crm-dlq = "crm_messaging.dlq_cli:main"
+
+[tool.uv.sources]
+crm-common = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/crm_messaging"]

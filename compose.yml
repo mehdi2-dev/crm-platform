@@ -1,0 +1,119 @@
+# Geliştirme ve demo ortamı (mimari.md §8). Kullanım:
+#   cp .env.example .env && docker compose up -d --build
+# Yardımcı servisler (notification, pdf, reporting) ve gateway ilgili modüllerle eklenecek.
+
+x-crm-app: &crm-app
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+  image: crm-platform/crm:dev
+  restart: unless-stopped
+  environment: &crm-env
+    CRM_DATABASE_URL: postgresql+psycopg://crm_app:${CRM_APP_PASSWORD}@postgres:5432/crm
+    CRM_AMQP_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/%2F
+    CRM_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  depends_on: &crm-deps
+    crm-migrate:
+      condition: service_completed_successfully
+    rabbitmq:
+      condition: service_healthy
+
+x-worker-health: &worker-health
+  test: ["CMD", "python", "-m", "crm_common.runtime", "/tmp/heartbeat", "30"]
+  interval: 15s
+  timeout: 5s
+  retries: 3
+  start_period: 10s
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      CRM_MIGRATOR_PASSWORD: ${CRM_MIGRATOR_PASSWORD}
+      CRM_APP_PASSWORD: ${CRM_APP_PASSWORD}
+      NOTIFICATION_MIGRATOR_PASSWORD: ${NOTIFICATION_MIGRATOR_PASSWORD}
+      NOTIFICATION_APP_PASSWORD: ${NOTIFICATION_APP_PASSWORD}
+      PDF_MIGRATOR_PASSWORD: ${PDF_MIGRATOR_PASSWORD}
+      PDF_APP_PASSWORD: ${PDF_APP_PASSWORD}
+      REPORTING_MIGRATOR_PASSWORD: ${REPORTING_MIGRATOR_PASSWORD}
+      REPORTING_APP_PASSWORD: ${REPORTING_APP_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./deploy/postgres/init:/docker-entrypoint-initdb.d:ro
+    ports: ["127.0.0.1:5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4.4-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    ports: ["127.0.0.1:5672:5672", "127.0.0.1:15672:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
+  redis:
+    image: redis:8-alpine
+    ports: ["127.0.0.1:6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports: ["127.0.0.1:8025:8025"]
+
+  crm-migrate:
+    <<: *crm-app
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *crm-env
+      CRM_MIGRATOR_DATABASE_URL: postgresql+psycopg://crm_migrator:${CRM_MIGRATOR_PASSWORD}@postgres:5432/crm
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  crm-api:
+    <<: *crm-app
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  crm-outbox-relay:
+    <<: *crm-app
+    command: ["python", "-m", "crm.entrypoints.outbox_relay"]
+    healthcheck: *worker-health
+
+  crm-scheduler:
+    <<: *crm-app
+    command: ["python", "-m", "crm.entrypoints.scheduler"]
+    depends_on:
+      crm-migrate:
+        condition: service_completed_successfully
+    healthcheck: *worker-health
+
+  crm-consumer:
+    <<: *crm-app
+    command: ["python", "-m", "crm.entrypoints.consumer"]
+    healthcheck: *worker-health
+
+volumes:
+  postgres_data:
+  rabbitmq_data:

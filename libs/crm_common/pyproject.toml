@@ -1,0 +1,18 @@
+[project]
+name = "crm-common"
+version = "0.1.0"
+description = "Ortak altyapı: ayarlar, JSON log, correlation ID, problem+json hataları, health"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.115",
+    "pydantic>=2.10",
+    "pydantic-settings>=2.6",
+    "sqlalchemy>=2.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/crm_common"]

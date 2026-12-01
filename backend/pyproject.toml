@@ -1,0 +1,79 @@
+[project]
+name = "crm"
+version = "0.1.0"
+description = "Ana CRM: modüler monolith + hexagonal mimari"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "crm-common",
+    "crm-messaging",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "sqlalchemy>=2.0",
+    "psycopg[binary]>=3.2",
+    "alembic>=1.14",
+    "pydantic>=2.10",
+    "pydantic-settings>=2.6",
+    "apscheduler>=3.11,<4",
+]
+
+[tool.uv.sources]
+crm-common = { workspace = true }
+crm-messaging = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/crm"]
+
+# Hexagonal mimari kuralları (mimari.md §5). CI'da `lint-imports` ile denetlenir.
+[tool.importlinter]
+root_packages = ["crm"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Modül içi katmanlar: adapters -> application -> domain"
+type = "layers"
+layers = ["adapters", "application", "domain"]
+containers = [
+    "crm.modules.identity", "crm.modules.leads", "crm.modules.customers",
+    "crm.modules.catalog", "crm.modules.quotes", "crm.modules.sales",
+    "crm.modules.tasks", "crm.modules.audit", "crm.modules.reporting_requests",
+]
+
+[[tool.importlinter.contracts]]
+name = "Shared kernel: application -> domain"
+type = "layers"
+layers = ["application", "domain"]
+containers = ["crm.shared"]
+
+[[tool.importlinter.contracts]]
+name = "Domain ve application framework/altyapı bilmez"
+type = "forbidden"
+source_modules = ["crm.shared", "crm.modules.*.domain", "crm.modules.*.application"]
+forbidden_modules = [
+    "fastapi", "starlette", "sqlalchemy", "psycopg", "pydantic", "pydantic_settings",
+    "pika", "redis", "apscheduler",
+    "crm_messaging", "crm_common",
+    "crm.platform", "crm.entrypoints", "crm.composition", "crm.config",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Modüller bağımsız; yalnızca adaptörler başka modülün facade'ını kullanabilir"
+type = "independence"
+modules = [
+    "crm.modules.identity", "crm.modules.leads", "crm.modules.customers",
+    "crm.modules.catalog", "crm.modules.quotes", "crm.modules.sales",
+    "crm.modules.tasks", "crm.modules.audit", "crm.modules.reporting_requests",
+]
+ignore_imports = ["crm.modules.*.adapters.** -> crm.modules.*.facade"]
+# İskelette henüz facade kullanan adaptör yok; eşleşmeyen ignore uyarı vermesin.
+unmatched_ignore_imports_alerting = "none"
+
+[[tool.importlinter.contracts]]
+name = "Çıkan adaptörler giren adaptörleri bilmez"
+type = "forbidden"
+source_modules = ["crm.modules.*.adapters.outbound"]
+forbidden_modules = ["crm.modules.*.adapters.inbound"]

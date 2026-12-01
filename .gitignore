@@ -21,3 +21,7 @@ dist/
 .idea/
 .vscode/
 .DS_Store
+
+# Derleme ve sırlar
+*.egg-info/
+secrets/

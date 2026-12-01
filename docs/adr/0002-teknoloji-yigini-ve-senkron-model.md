@@ -25,6 +25,13 @@ Belge "mevcut teknoloji yığınına uygun framework", PostgreSQL/MySQL, Redis, 
 - **pika sürümü:** pika 1.5.0 (17.11.2026) yeni thread-safe `pika.Connection`'ı önerilen giriş noktası yapar; `BlockingConnection` deprecated ve Pika 2.0'da kaldırılacak. Sürüm yeni olduğundan Gün 2'de relay (publisher confirms), consumer (manual ack) ve RPC (direct reply-to) için kısa bir **spike** yapılır; sorun çıkarsa `pika>=1.4,<1.5` + `BlockingConnection`'a sabitlenir ve gerekçe bu ADR'ye yazılır.
 - **Async I/O ≠ async protokol:** async I/O (aio-pika, `async def`) bir uygulama detayıdır; async protokol (event, fire-and-forget) mimari bir karardır. HTTP async istemciyle kullanılsa da senkron bir protokoldür (Azure Architecture Center, *Interservice communication*). Bu ADR I/O modelini seçer; iletişim stili [ADR-0025](0025-servisler-arasi-iletisim-stili.md)'tedir.
 
+### Spike sonucu (2026-12-01, CRM-65)
+`pika 1.5.0` + RabbitMQ 4.4 ile denendi; **pika 1.5 ve `pika.Connection` korunuyor.**
+- **Publisher confirms:** `confirm_delivery(callback)` + `basic_publish(on_publish=...)` ile delivery tag eşleştirmesi çalışıyor. `mandatory` ile yönlendirilemeyen mesaj önce Basic.Return, sonra Basic.Ack ile dönüyor; ikisi birlikte izleniyor (`crm_messaging.publisher`).
+- **Manual ack:** delivery callback'i kanalın worker thread'inde, sırayla çalışıyor; DB işi callback içinde güvenle yapılabiliyor. Confirm beklemesi aynı kanalda yapılırsa deadlock olur; bu yüzden DLQ yayını ayrı kanaldan yapılıyor.
+- **Direct reply-to:** `amq.rabbitmq.reply-to` ile istek/yanıt çalışıyor.
+- **Bulunan iki RabbitMQ 4.x farkı:** (1) kalıcı olmayan ve exclusive olmayan kuyruklar reddediliyor; RPC kuyruğu durable + auto-delete yapıldı ([ADR-0026](0026-teklif-pdf-onizleme-rpc.md)). (2) Quorum kuyrukların varsayılan teslim sınırı 20; DLQ'da `x-delivery-limit=-1` verildi, yoksa listeleme mesaj kaybettiriyordu ([events.md §4](../api/events.md#4-rabbitmq-topolojisi)).
+
 ## Gerekçe
 - Referans projeyle tutarlılık: aynı session/UoW, Alembic, import-linter, test kalıpları yeniden kullanılır; senkron kod daha basit yazılır, debug ve test edilir (eşzamanlılık testleri gerçek bağlantılarla).
 - **aio-pika seçilmedi:** relay, consumer ve worker ayrı ve doğası gereği senkron process'lerdir; crm-api endpoint'leri `def` olduğu için FastAPI bunları thread pool'da çalıştırır, senkron pika event loop'u bloklamaz; iki kütüphane iki topoloji/test seti demektir.

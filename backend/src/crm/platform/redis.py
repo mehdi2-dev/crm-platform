@@ -107,3 +107,31 @@ class RedisLoginRateLimiter:
     def reset(self, key: str) -> None:
         with contextlib.suppress(redis.RedisError):
             self._r.delete(self._key(key))
+
+
+class RedisSaleLock:
+    """`SET NX PX` ile kısa ön kilit; sahiplik token'ıyla bırakılır (ADR-0009, ADR-0023).
+    Redis'e erişilemezse kilit atlanır: doğruluk DB'deki `FOR UPDATE` ve UNIQUE'ten gelir."""
+
+    _RELEASE = (
+        "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) "
+        "else return 0 end"
+    )
+
+    def __init__(self, client: redis.Redis, ttl_ms: int = 10_000) -> None:
+        self._r = client
+        self._ttl = ttl_ms
+
+    def acquire(self, key: str) -> str | None:
+        token = uuid.uuid4().hex
+        try:
+            return token if self._r.set(key, token, nx=True, px=self._ttl) else None
+        except redis.RedisError:
+            logger.warning("Redis kapalı; satış ön kilidi atlandı", extra={"key": key})
+            return "fail-open"
+
+    def release(self, key: str, token: str) -> None:
+        if token == "fail-open":
+            return
+        with contextlib.suppress(redis.RedisError):
+            self._r.eval(self._RELEASE, 1, key, token)

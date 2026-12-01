@@ -4,11 +4,17 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable
+from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from crm.modules.identity.adapters.outbound.models import role_permissions, users
+from crm.modules.identity.adapters.outbound.models import (
+    role_permissions,
+    system_settings,
+    teams,
+    users,
+)
 from crm.shared.application.directory import UserRef
 from crm.shared.application.ports import Cache
 from crm.shared.domain.access import Actor, Role
@@ -90,3 +96,34 @@ class SqlUserDirectory:
         if row is None:
             return None
         return UserRef(row.id, row.full_name, row.email, Role(row.role), row.team_id, row.is_active)
+
+    def team_name(self, team_id: uuid.UUID) -> str | None:
+        return self._s.scalar(select(teams.c.name).where(teams.c.id == team_id))
+
+    def team_manager(self, team_id: uuid.UUID | None) -> UserRef | None:
+        if team_id is None:
+            return None
+        manager_id = self._s.scalar(
+            select(teams.c.manager_id).where(teams.c.id == team_id, teams.c.deleted_at.is_(None))
+        )
+        return self.get(manager_id) if manager_id else None
+
+    def approvers(self, team_id: uuid.UUID | None, owner_id: uuid.UUID) -> list[UserRef]:
+        """Ekip yöneticisi (teklif sahibi değilse) + aktif admin'ler."""
+        result = []
+        manager = self.team_manager(team_id)
+        if manager and manager.is_active and manager.user_id != owner_id:
+            result.append(manager)
+        admin_ids = self._s.scalars(
+            select(users.c.id).where(users.c.role == Role.ADMIN, users.c.is_active.is_(True))
+        )
+        result += [ref for uid in admin_ids if uid != owner_id and (ref := self.get(uid))]
+        return result
+
+    def discount_threshold(self) -> Decimal:
+        value = self._s.scalar(
+            select(system_settings.c.value).where(
+                system_settings.c.key == "discount_approval_threshold"
+            )
+        )
+        return Decimal(str(value if value is not None else "15.00"))

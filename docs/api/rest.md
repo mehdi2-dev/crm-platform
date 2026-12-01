@@ -74,7 +74,8 @@ Tüm hatalar `application/problem+json` (RFC 9457):
 | 409 | `insufficient_stock` | Stok yetersiz (satış veya düzeltme) |
 | 409 | `sale_in_progress` | Aynı teklif için satış işlemi sürüyor (Redis ön filtresi) |
 | 409 | `resource_in_use` | Kullanılmış kayıt silinmek isteniyor |
-| 409 | `email_taken` / `sku_taken` / `team_name_taken` | Benzersizlik ihlali |
+| 409 | `email_taken` / `sku_taken` / `team_name_taken` / `category_name_taken` | Benzersizlik ihlali |
+| 409 | `conflict` | Eşzamanlı başka bir işlemle DB kısıtı çakıştı; tekrar denenebilir (bilinen kısıtlar kendi koduyla döner, ör. `quote_already_converted`) |
 | 409 | `team_manager_conflict` | Kullanıcı zaten başka ekibin yöneticisi / pasife alınacak kullanıcı ekip yöneticisi |
 | 409 | `admin_lockout` | Admin rolünden `roles.manage` kaldırma veya son aktif admini pasife alma |
 | 422 | `validation_error` | Şema/format doğrulaması |

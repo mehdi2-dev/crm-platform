@@ -12,8 +12,13 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, make_url, text
 
+from crm.config import Settings
+from crm.entrypoints.api import create_app
+from crm.entrypoints.cli import seed_demo
+from crm.modules.identity.domain.model import DEFAULT_ROLE_PERMISSIONS
 from crm.platform.db import make_session_factory
 from crm_messaging.connection import connect
 from crm_messaging.topology import QUEUES, declare_all
@@ -24,6 +29,9 @@ ADMIN_URL = os.environ.get(
 AMQP_URL = os.environ.get("TEST_AMQP_URL", "amqp://crm:rabbit-dev@localhost:5672/%2F")
 TEST_DB = "crm_test"
 BACKEND = Path(__file__).resolve().parents[2]
+ROOT = BACKEND.parent
+PASSWORD = "Demo-Parola-2026"
+REDIS_URL = os.environ.get("TEST_REDIS_URL", "redis://localhost:6379/15")
 
 
 def pytest_collection_modifyitems(items):
@@ -106,3 +114,55 @@ def _get_one(connection, queue: str, timeout: float = 5.0):
 @pytest.fixture
 def get_one():
     return _get_one
+
+
+# --- API fixture'ları (identity, leads, customers testleri) ---------------------------
+@pytest.fixture(scope="session")
+def keys(tmp_path_factory):
+    import subprocess
+
+    folder = tmp_path_factory.mktemp("keys")
+    subprocess.run(
+        [str(ROOT / "deploy/scripts/gen-jwt-keys.sh"), str(folder)], check=True, capture_output=True
+    )
+    return folder
+
+
+@pytest.fixture
+def app(database_url, keys, engine):
+    with engine.begin() as conn:  # her test seed'lenmiş temiz bir kimlik verisiyle başlar
+        conn.execute(text("TRUNCATE audit_logs, refresh_tokens"))
+        conn.execute(text("TRUNCATE lead_status_history, lead_assignments, customer_contacts"))
+        conn.execute(text("UPDATE customers SET source_lead_id = NULL"))
+        conn.execute(text("DELETE FROM leads; DELETE FROM customers"))
+        conn.execute(text("UPDATE teams SET manager_id = NULL, deleted_by = NULL"))
+        conn.execute(
+            text("UPDATE system_settings SET updated_by = NULL, value = '\"15.00\"'::jsonb")
+        )
+        conn.execute(text("DELETE FROM users; DELETE FROM teams; DELETE FROM role_permissions"))
+        conn.execute(
+            text("INSERT INTO role_permissions VALUES (:r, :p)"),
+            [
+                {"r": str(role), "p": perm}
+                for role, perms in DEFAULT_ROLE_PERMISSIONS.items()
+                for perm in perms
+            ],
+        )
+    settings = Settings(
+        database_url=database_url,
+        redis_url=REDIS_URL,
+        jwt_private_key_file=str(keys / "jwt_private.pem"),
+        jwt_public_keys=f"k1={keys / 'jwt_public.pem'}",
+        cookie_secure=False,
+        bcrypt_rounds=4,
+    )
+    application = create_app(settings)
+    container = application.state.container
+    container.redis.flushdb()
+    seed_demo(container, PASSWORD)
+    return application
+
+
+@pytest.fixture
+def client(app):
+    return TestClient(app)

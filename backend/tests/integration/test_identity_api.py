@@ -3,68 +3,13 @@
 from __future__ import annotations
 
 import uuid
-from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from crm.config import Settings
-from crm.entrypoints.api import create_app
-from crm.entrypoints.cli import DEMO_DOMAIN, seed_demo
-from crm.modules.identity.domain.model import DEFAULT_ROLE_PERMISSIONS
+from crm.entrypoints.cli import DEMO_DOMAIN
 
-ROOT = Path(__file__).parents[3]
 PASSWORD = "Demo-Parola-2026"
-REDIS_URL = "redis://localhost:6379/15"
-
-
-@pytest.fixture(scope="module")
-def keys(tmp_path_factory):
-    import subprocess
-
-    folder = tmp_path_factory.mktemp("keys")
-    subprocess.run(
-        [str(ROOT / "deploy/scripts/gen-jwt-keys.sh"), str(folder)], check=True, capture_output=True
-    )
-    return folder
-
-
-@pytest.fixture
-def app(database_url, keys, engine):
-    with engine.begin() as conn:  # her test seed'lenmiş temiz bir kimlik verisiyle başlar
-        conn.execute(text("TRUNCATE audit_logs, refresh_tokens"))
-        conn.execute(text("UPDATE teams SET manager_id = NULL, deleted_by = NULL"))
-        conn.execute(
-            text("UPDATE system_settings SET updated_by = NULL, value = '\"15.00\"'::jsonb")
-        )
-        conn.execute(text("DELETE FROM users; DELETE FROM teams; DELETE FROM role_permissions"))
-        conn.execute(
-            text("INSERT INTO role_permissions VALUES (:r, :p)"),
-            [
-                {"r": str(role), "p": perm}
-                for role, perms in DEFAULT_ROLE_PERMISSIONS.items()
-                for perm in perms
-            ],
-        )
-    settings = Settings(
-        database_url=database_url,
-        redis_url=REDIS_URL,
-        jwt_private_key_file=str(keys / "jwt_private.pem"),
-        jwt_public_keys=f"k1={keys / 'jwt_public.pem'}",
-        cookie_secure=False,
-        bcrypt_rounds=4,
-    )
-    application = create_app(settings)
-    container = application.state.container
-    container.redis.flushdb()
-    seed_demo(container, PASSWORD)
-    return application
-
-
-@pytest.fixture
-def client(app):
-    return TestClient(app)
 
 
 def login(client, who: str, password: str = PASSWORD):

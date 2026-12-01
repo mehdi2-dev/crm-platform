@@ -1,0 +1,116 @@
+"""Modüller arası bağlantılar: bir modülün portunu başka modüllerin facade'larıyla karşılar.
+
+Modüller birbirini import etmez (import-linter); hepsini bilen tek yer composition katmanıdır.
+Her adaptör çağıranın session'ını kullanır, böylece iş tek transaction'da kalır.
+"""
+
+from __future__ import annotations
+
+import uuid
+from typing import Self
+
+from sqlalchemy.orm import Session
+
+from crm.modules.customers import facade as customers_facade
+from crm.modules.customers.adapters.outbound.sql import SqlCustomerRepository
+from crm.modules.identity.facade import SqlUserDirectory
+from crm.modules.leads import facade as leads_facade
+from crm.modules.leads.adapters.outbound.sql import SqlLeadRepository
+from crm.platform.uow import SqlAlchemyUnitOfWork
+from crm.shared.application.ports import UnitOfWork
+from crm.shared.domain.access import Actor
+from crm.shared.domain.duplicates import DuplicateMatch
+
+
+class SqlDuplicateLookup:
+    """Açık lead'ler + müşteriler + iletişim kişileri. Eşleşen kaydın kimliği yalnızca
+    istekte bulunanın kapsamındaysa döner (is-kurallari §3, varlık sızdırılmaz)."""
+
+    def __init__(self, session: Session) -> None:
+        self._s = session
+
+    def find(
+        self,
+        *,
+        email: str | None,
+        phone: str | None,
+        tax_number: str | None,
+        viewer: Actor,
+        exclude_lead_id: uuid.UUID | None = None,
+        exclude_customer_id: uuid.UUID | None = None,
+    ) -> list[DuplicateMatch]:
+        rows = leads_facade.find_open_lead_matches(
+            self._s, email=email, phone=phone, tax_number=tax_number,
+            exclude_lead_id=exclude_lead_id,
+        ) + customers_facade.find_customer_matches(
+            self._s, email=email, phone=phone, tax_number=tax_number,
+            exclude_customer_id=exclude_customer_id,
+        )  # fmt: skip
+        result, seen = [], set()
+        for row in rows:
+            key = (row.match_field, row.entity_type, row.id)
+            if key in seen:
+                continue
+            seen.add(key)
+            visible = viewer.scope.allows(row.owner_id, row.team_id)
+            result.append(
+                DuplicateMatch(
+                    row.match_field,
+                    row.entity_type,
+                    row.id if visible else None,
+                    row.display_name if visible else None,
+                )
+            )
+        return result
+
+
+class NoopOpenWork:
+    """tasks modülü gelene kadar: aktarılacak görev yok."""
+
+    def transfer(self, **_: object) -> int:
+        return 0
+
+    def relink_to_customer(self, lead_id: uuid.UUID, customer_id: uuid.UUID) -> None:
+        return None
+
+
+class NoopUsage:
+    """quotes/sales modülleri gelene kadar müşteri hiçbir teklif/satışta kullanılmıyor."""
+
+    def in_use(self, customer_id: uuid.UUID) -> bool:
+        return False
+
+
+class SqlLeadsUnitOfWork(SqlAlchemyUnitOfWork):
+    def __enter__(self) -> Self:
+        super().__enter__()
+        s = self.session
+        self.leads = SqlLeadRepository(s)
+        self.duplicates = SqlDuplicateLookup(s)
+        self.users = SqlUserDirectory(s)
+        self.customers = customers_facade.CustomerCreator(s, self)
+        self.tasks = NoopOpenWork()
+        return self
+
+
+class SqlCustomersUnitOfWork(SqlAlchemyUnitOfWork):
+    def __enter__(self) -> Self:
+        super().__enter__()
+        s = self.session
+        self.customers = SqlCustomerRepository(s)
+        self.duplicates = SqlDuplicateLookup(s)
+        self.users = SqlUserDirectory(s)
+        self.usage = NoopUsage()
+        self.tasks = NoopOpenWork()
+        return self
+
+
+class OwnedRecordsTeamMover:
+    """Kullanıcının ekibi değişince açık kayıtlarının `team_id`'si aynı transaction'da taşınır
+    (EK-12): açık lead'ler ve müşteriler. Teklif ve görevler ilgili modüllerle eklenecek."""
+
+    def move(self, uow: UnitOfWork, user_id: uuid.UUID, new_team_id: uuid.UUID | None) -> None:
+        session = uow.session  # type: ignore[attr-defined]
+        session.flush()
+        leads_facade.move_open_leads(session, user_id, new_team_id)
+        customers_facade.move_customers(session, user_id, new_team_id)

@@ -7,7 +7,9 @@ from fastapi import APIRouter, FastAPI
 from crm.composition import Container
 from crm.config import Settings, get_settings
 from crm.modules.audit.adapters.inbound.http.router import router as audit_router
+from crm.modules.customers.adapters.inbound.http.router import router as customers_router
 from crm.modules.identity.adapters.inbound.http.router import router as identity_router
+from crm.modules.leads.adapters.inbound.http.router import router as leads_router
 from crm.platform.errors import install_domain_error_handler
 from crm_common.health import database_check, health_router
 from crm_common.http import CorrelationIdMiddleware, install_error_handlers
@@ -34,6 +36,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     api = APIRouter(prefix="/api/v1")
     api.include_router(identity_router)
+    api.include_router(leads_router)
+    api.include_router(customers_router)
     api.include_router(audit_router)
     # Diğer modül router'ları modüller geldikçe buraya eklenir (leads, customers, ...).
     app.include_router(api)

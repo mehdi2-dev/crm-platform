@@ -1,6 +1,6 @@
 # CRM Platformu – Backlog ve Takvim
 
-> Teslim: **Pazartesi, 7 Aralık 2026**. 10 epik, 58 iş (Jira: CRM-1 … CRM-65; 56–58 Jira'ya eklenecek). Her işin son tarihi takvimdeki gününe göre verilmiştir.
+> Teslim: **Pazartesi, 7 Aralık 2026**. 10 epik, 58 iş (Jira: CRM-1 … CRM-68; 56–58 = CRM-66…68). Her işin son tarihi takvimdeki gününe göre verilmiştir.
 > 53–55 numaralı işler değerlendiricinin "sync/async kuyruk ve mikroservis" notu üzerine eklendi (Jira etiketi `sync-iletisim`).
 > Sıralama, araştırma raporundaki bulgulara göre düzenlendi: analiz ve onay önce; outbox, consumer ve scheduler altyapısı iş modüllerinden önce.
 > Mimari 01.12'de onaylandı. 56–58 numaralı işler onaylayıcının uç durum notlarından geldi.

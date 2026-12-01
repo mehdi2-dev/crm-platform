@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy import text
 
+from crm.modules.audit.facade import audit_logger_factory
 from crm.platform.uow import SqlAlchemyUnitOfWork
 from crm.shared.domain.events import DomainEvent
 from crm_common.context import correlation_scope
@@ -11,7 +12,10 @@ from crm_messaging.relay import OutboxRelay, RelayConfig
 
 
 def write_event(session_factory, event_type="QuoteCreated", suffix=None, payload=None):
-    with correlation_scope("corr-123"), SqlAlchemyUnitOfWork(session_factory) as uow:
+    with (
+        correlation_scope("corr-123"),
+        SqlAlchemyUnitOfWork(session_factory, audit_logger_factory) as uow,
+    ):
         uow.events.publish(
             DomainEvent(
                 event_type=event_type,
@@ -33,7 +37,7 @@ def outbox_rows(engine):
 
 
 def test_uncommitted_unit_of_work_writes_nothing(session_factory, engine):
-    with SqlAlchemyUnitOfWork(session_factory) as uow:
+    with SqlAlchemyUnitOfWork(session_factory, audit_logger_factory) as uow:
         uow.events.publish(
             DomainEvent(
                 event_type="LeadAssigned",

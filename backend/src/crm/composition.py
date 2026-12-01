@@ -2,17 +2,40 @@
 
 from __future__ import annotations
 
+import uuid
 from dataclasses import dataclass
 from functools import cached_property
+from pathlib import Path
 
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
+import crm.platform.models  # noqa: F401 - tüm tabloları metadata'ya kaydeder
 from crm.config import Settings
+from crm.modules.audit.adapters.outbound.sql import SqlAuditReader
+from crm.modules.audit.application.queries import AuditFilters, ListAuditLogs
+from crm.modules.audit.facade import audit_logger_factory
+from crm.modules.identity.adapters.outbound.security import BcryptPasswordHasher, RsaTokenIssuer
+from crm.modules.identity.adapters.outbound.uow import SqlIdentityUnitOfWork
+from crm.modules.identity.composition import IdentityUseCases, build_identity
+from crm.modules.identity.facade import make_actor_provider
 from crm.platform.clock import SystemClock
 from crm.platform.db import make_engine, make_session_factory
+from crm.platform.redis import RedisAuthCache, RedisCache, RedisLoginRateLimiter, make_client
 from crm.platform.uow import SqlAlchemyUnitOfWork
+from crm.shared.application.pagination import PageRequest
+from crm.shared.application.ports import UnitOfWork
+from crm.shared.domain.access import Actor
+from crm_common.jwt import TokenVerifier, load_public_keys
 from crm_messaging.idempotency import Handler
+
+
+class NoopTeamMover:
+    """Kullanıcının ekibi değişince açık kayıtlarını taşıyan modüller (leads, customers,
+    quotes, tasks) henüz yok; geldikçe facade'ları burada zincirlenecek (EK-12)."""
+
+    def move(self, uow: UnitOfWork, user_id: uuid.UUID, new_team_id: uuid.UUID | None) -> None:
+        return None
 
 
 @dataclass
@@ -31,8 +54,55 @@ class Container:
     def clock(self) -> SystemClock:
         return SystemClock()
 
+    @cached_property
+    def redis(self):
+        return make_client(self.settings.redis_url)
+
+    @cached_property
+    def cache(self) -> RedisCache:
+        return RedisCache(self.redis)
+
     def unit_of_work(self) -> SqlAlchemyUnitOfWork:
-        return SqlAlchemyUnitOfWork(self.session_factory)
+        return SqlAlchemyUnitOfWork(self.session_factory, audit_logger_factory)
+
+    def identity_unit_of_work(self) -> SqlIdentityUnitOfWork:
+        return SqlIdentityUnitOfWork(self.session_factory, audit_logger_factory)
+
+    # --- kimlik ---------------------------------------------------------------------
+    @cached_property
+    def token_verifier(self) -> TokenVerifier:
+        return TokenVerifier(load_public_keys(self.settings.jwt_public_keys))
+
+    @cached_property
+    def token_issuer(self) -> RsaTokenIssuer:
+        if not self.settings.jwt_private_key_file:
+            raise RuntimeError("CRM_JWT_PRIVATE_KEY_FILE ayarlı değil")
+        key = Path(self.settings.jwt_private_key_file).read_text()
+        return RsaTokenIssuer(key, self.settings.jwt_kid)
+
+    @cached_property
+    def password_hasher(self) -> BcryptPasswordHasher:
+        return BcryptPasswordHasher(self.settings.bcrypt_rounds)
+
+    @cached_property
+    def actor_provider(self):
+        return make_actor_provider(self.session_factory, self.cache)
+
+    @cached_property
+    def identity(self) -> IdentityUseCases:
+        return build_identity(
+            self.identity_unit_of_work,
+            hasher=self.password_hasher,
+            tokens=self.token_issuer,
+            limiter=RedisLoginRateLimiter(self.redis),
+            cache=RedisAuthCache(self.cache),
+            mover=NoopTeamMover(),
+            clock=self.clock,
+        )
+
+    def list_audit_logs(self, actor: Actor, filters: AuditFilters, page: PageRequest):
+        with self.session_factory() as session:
+            return ListAuditLogs(SqlAuditReader(session))(actor, filters, page)
 
     def consumer_handlers(self) -> dict[str, Handler]:
         """`crm-consumer` kuyruk adı → handler. Modüller geldikçe burada bağlanır

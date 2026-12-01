@@ -50,6 +50,7 @@ def problem(status: int, code: str, detail: str = "", **extra: Any) -> JSONRespo
         "type": f"https://crm.local/problems/{code}",
         "title": code,
         "status": status,
+        "code": code,
         "detail": detail,
         "correlation_id": correlation_id_var.get(),
         **extra,

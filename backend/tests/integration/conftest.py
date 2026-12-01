@@ -61,7 +61,7 @@ def session_factory(engine):
 @pytest.fixture(autouse=True)
 def clean_tables(engine):
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE outbox, processed_messages"))
+        conn.execute(text("TRUNCATE outbox, processed_messages, audit_logs, refresh_tokens"))
 
 
 @pytest.fixture(scope="session")

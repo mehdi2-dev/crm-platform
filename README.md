@@ -73,9 +73,13 @@ Gerekenler: Docker, [uv](https://docs.astral.sh/uv/) (Python 3.12'yi kendisi kur
 
 ```bash
 cp .env.example .env
+./deploy/scripts/gen-jwt-keys.sh    # JWT RS256 anahtar çifti (secrets/, repoya girmez)
 docker compose up -d --build        # PostgreSQL, RabbitMQ, Redis, Mailpit ve CRM process'leri
+docker compose exec crm-api python -m crm.entrypoints.cli seed-demo   # demo kullanıcı ve ekipler
 curl localhost:8000/health/ready    # API: http://localhost:8000/api/docs
 ```
+
+Demo kullanıcıları (parola `.env`'deki `SEED_PASSWORD`): `admin@demo.crm.local`; yöneticiler `can.demir@…`, `elif.sahin@…`; temsilciler `ayse.yilmaz@…`, `mert.kaya@…`, `burak.ozturk@…`, `zeynep.arslan@…` (hepsi `@demo.crm.local`). Gerçek ortamda demo yerine `python -m crm.entrypoints.cli create-admin --email … --name …` kullanılır.
 
 RabbitMQ yönetim arayüzü: http://localhost:15672, e-posta kutusu (Mailpit): http://localhost:8025.
 

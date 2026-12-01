@@ -15,19 +15,35 @@ from crm.config import Settings
 from crm.modules.audit.adapters.outbound.sql import SqlAuditReader
 from crm.modules.audit.application.queries import AuditFilters, ListAuditLogs
 from crm.modules.audit.facade import audit_logger_factory
+from crm.modules.catalog.application import use_cases as catalog_uc
 from crm.modules.customers.application import use_cases as customers_uc
 from crm.modules.identity.adapters.outbound.security import BcryptPasswordHasher, RsaTokenIssuer
 from crm.modules.identity.adapters.outbound.uow import SqlIdentityUnitOfWork
 from crm.modules.identity.composition import IdentityUseCases, build_identity
 from crm.modules.identity.facade import make_actor_provider
 from crm.modules.leads.application import use_cases as leads_uc
+from crm.modules.quotes.application.use_cases import Quotes
+from crm.modules.sales.application.use_cases import Sales
 from crm.platform.clock import SystemClock
 from crm.platform.db import make_engine, make_session_factory
-from crm.platform.redis import RedisAuthCache, RedisCache, RedisLoginRateLimiter, make_client
+from crm.platform.redis import (
+    RedisAuthCache,
+    RedisCache,
+    RedisLoginRateLimiter,
+    RedisSaleLock,
+    make_client,
+)
 from crm.platform.uow import SqlAlchemyUnitOfWork
 from crm.shared.application.pagination import PageRequest
 from crm.shared.domain.access import Actor
-from crm.wiring import OwnedRecordsTeamMover, SqlCustomersUnitOfWork, SqlLeadsUnitOfWork
+from crm.wiring import (
+    OwnedRecordsTeamMover,
+    SqlCatalogUnitOfWork,
+    SqlCustomersUnitOfWork,
+    SqlLeadsUnitOfWork,
+    SqlQuotesUnitOfWork,
+    SqlSalesUnitOfWork,
+)
 from crm_common.jwt import TokenVerifier, load_public_keys
 from crm_messaging.idempotency import Handler
 
@@ -127,6 +143,29 @@ class Container:
             delete=customers_uc.DeleteCustomer(uow, clock),
             assign=customers_uc.AssignCustomer(uow, clock),
             contacts=customers_uc.ManageContacts(uow, clock),
+        )
+
+    # --- katalog, teklif, satış -----------------------------------------------------
+    @cached_property
+    def catalog(self) -> SimpleNamespace:
+        uow = lambda: SqlCatalogUnitOfWork(self.session_factory, audit_logger_factory)  # noqa: E731
+        return SimpleNamespace(
+            categories=catalog_uc.Categories(uow, self.clock),
+            products=catalog_uc.Products(uow, self.clock),
+        )
+
+    @cached_property
+    def quotes(self) -> Quotes:
+        return Quotes(
+            lambda: SqlQuotesUnitOfWork(self.session_factory, audit_logger_factory), self.clock
+        )
+
+    @cached_property
+    def sales(self) -> Sales:
+        return Sales(
+            lambda: SqlSalesUnitOfWork(self.session_factory, audit_logger_factory),
+            self.clock,
+            RedisSaleLock(self.redis),
         )
 
     def list_audit_logs(self, actor: Actor, filters: AuditFilters, page: PageRequest):

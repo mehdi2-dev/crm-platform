@@ -14,10 +14,8 @@ PASSWORD = "Demo-Parola-2026"
 
 @pytest.fixture
 def api(client, engine):
-    with engine.begin() as conn:
-        conn.execute(text("TRUNCATE lead_status_history, lead_assignments, customer_contacts"))
-        conn.execute(text("UPDATE customers SET source_lead_id = NULL"))
-        conn.execute(text("DELETE FROM leads; DELETE FROM customers"))
+    with engine.begin() as conn:  # seed'in lead ve event'leri bu testleri etkilemesin
+        conn.execute(text("TRUNCATE leads, customers, outbox CASCADE"))
     tokens = {}
 
     def call(who: str, method: str, path: str, **kwargs):

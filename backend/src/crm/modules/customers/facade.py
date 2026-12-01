@@ -122,3 +122,19 @@ def move_customers(session: Session, owner_id: uuid.UUID, team_id: uuid.UUID | N
         .values(team_id=team_id)
     )
     return result.rowcount
+
+
+def customer_snapshot(session: Session, customer_id: uuid.UUID, actor: Actor | None) -> dict | None:
+    """CustomerSnapshot (events.md §1). `actor` verilirse kapsam kontrolü yapılır."""
+    repo = SqlCustomerRepository(session)
+    from crm.shared.domain.access import AccessScope
+
+    customer = repo.get(customer_id, actor.scope if actor else AccessScope.system())
+    if customer is None:
+        return None
+    return {
+        "customer_id": customer.id, "type": str(customer.type),
+        "display_name": customer.display_name, "tax_office": customer.tax_office,
+        "tax_number": customer.tax_number, "email": customer.email, "phone": customer.phone,
+        "address": customer.address, "city": customer.city,
+    }  # fmt: skip

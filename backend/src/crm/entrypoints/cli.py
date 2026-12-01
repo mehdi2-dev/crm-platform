@@ -26,6 +26,44 @@ from crm_common.logging import configure_logging
 
 # Demo verisi (endüstriyel mutfak ekipmanı tedarikçisi, ADR-0024). Parola: CRM_SEED_PASSWORD.
 DEMO_DOMAIN = "demo.crm.local"
+# Endüstriyel mutfak ekipmanı kataloğu: (kategori, [(sku, ad, tür, fiyat, kdv, stok)]).
+DEMO_CATALOG = {
+    "Fırınlar": [
+        ("FRN-KNV-10", "Konveksiyonel fırın 10 tepsi", "physical", "150000.00", "20.00", 8),
+        ("FRN-KMB-06", "Kombi fırın 6 tepsi", "physical", "210000.00", "20.00", 4),
+        ("FRN-TAS-01", "Taş tabanlı pizza fırını", "physical", "95000.00", "20.00", 3),
+    ],
+    "Soğutma": [
+        ("SGT-DLP-700", "Dik tip buzdolabı 700 L", "physical", "68000.00", "20.00", 12),
+        ("SGT-SOK-05", "Şok soğutucu 5 tepsi", "physical", "120000.00", "20.00", 2),
+    ],
+    "Pişirme": [
+        ("PSR-OCK-4G", "4 gözlü gazlı ocak", "physical", "42000.00", "20.00", 10),
+        ("PSR-FRT-2H", "Çift hazneli fritöz", "physical", "36000.00", "20.00", 6),
+    ],
+    "Hizmetler": [
+        ("HZM-KURULUM", "Kurulum hizmeti", "service", "12000.00", "20.00", None),
+        ("HZM-BAKIM-Y", "Yıllık bakım sözleşmesi", "service", "30000.00", "20.00", None),
+    ],
+}
+DEMO_LEADS = [
+    (
+        "Ayşe Yılmaz",
+        "Mehmet Kaya",
+        "Kaya Unlu Mamuller",
+        "mehmet@kayaunlu.com.tr",
+        "0532 111 22 33",
+    ),
+    ("Ayşe Yılmaz", "Selin Ateş", "Grand Otel Kapadokya", "satinalma@grandkapadokya.com", None),
+    (
+        "Burak Öztürk",
+        "Kemal Uçar",
+        "Uçar Restoran Grubu",
+        "kemal@ucarrestoran.com",
+        "0533 444 55 66",
+    ),
+]
+
 DEMO_TEAMS = {
     "Kurumsal Projeler": ("Can Demir", ["Ayşe Yılmaz", "Mert Kaya"]),
     "Bayi ve Perakende": ("Elif Şahin", ["Burak Öztürk", "Zeynep Arslan"]),
@@ -88,7 +126,35 @@ def seed_demo(container: Container, password: str) -> None:
             uc.create_user(
                 actor, CreateUserCommand(_email(rep), rep, password, Role.SALES_REP, team.id)
             )
+    _seed_catalog(container, actor)
+    _seed_leads(container)
     print(f"Demo verisi oluşturuldu. Kullanıcılar: *@{DEMO_DOMAIN}", file=sys.stderr)
+
+
+def _seed_catalog(container: Container, admin: Actor) -> None:
+    from crm.modules.catalog.application.use_cases import ProductData
+    from crm.modules.catalog.domain.model import ProductType
+
+    catalog = container.catalog
+    for category_name, items in DEMO_CATALOG.items():
+        category = catalog.categories.create(admin, category_name, None)
+        for sku, name, kind, price, vat, stock in items:
+            catalog.products.create(
+                admin,
+                ProductData(category.id, sku, name, ProductType(kind), price, vat, stock),
+            )
+
+
+def _seed_leads(container: Container) -> None:
+    from crm.modules.leads.application.use_cases import LeadData
+    from crm.modules.leads.domain.model import LeadSource
+
+    for owner_name, contact, company, email, phone in DEMO_LEADS:
+        with container.identity_unit_of_work() as uow:
+            owner = uow.users.get_by_email(_email(owner_name))
+        actor = container.actor_provider(owner.id)
+        data = LeadData(contact, LeadSource.REFERRAL, company, email, phone)
+        container.leads.create(actor, data)
 
 
 def main(argv: list[str] | None = None) -> int:

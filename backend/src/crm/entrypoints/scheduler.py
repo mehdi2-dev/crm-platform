@@ -26,6 +26,7 @@ Job = Callable[[Connection], int]
 # Advisory lock kimlikleri sabittir; yeni job yeni bir sayı alır.
 LOCK_CLEANUP_OUTBOX = 1001
 LOCK_CLEANUP_PROCESSED = 1002
+LOCK_EXPIRE_QUOTES = 1003
 
 
 def cleanup_outbox(conn: Connection) -> int:
@@ -62,6 +63,16 @@ def run_locked(engine: Engine, lock_id: int, name: str, job: Job) -> bool:
         return True
 
 
+def expire_quotes_job(container: Container) -> Job:
+    """Süresi dolan açık teklifler `expired` olur (is-kurallari §2). Teklifler kendi
+    transaction'ında güncellenir; advisory lock yalnızca tek instance'ın çalışmasını sağlar."""
+
+    def job(_: Connection) -> int:
+        return container.quotes.expire_due()
+
+    return job
+
+
 JOBS: list[tuple[str, int, Job, dict]] = [
     ("cleanup_outbox", LOCK_CLEANUP_OUTBOX, cleanup_outbox, {"hours": 1}),
     (
@@ -81,7 +92,10 @@ def main() -> None:
     start_heartbeat(settings.heartbeat_file, stop)
 
     scheduler = BlockingScheduler(timezone=UTC)
-    for name, lock_id, job, trigger in JOBS:
+    jobs = JOBS + [
+        ("expire_quotes", LOCK_EXPIRE_QUOTES, expire_quotes_job(container), {"minutes": 15})
+    ]
+    for name, lock_id, job, trigger in jobs:
         scheduler.add_job(
             run_locked,
             "interval",
@@ -95,7 +109,7 @@ def main() -> None:
     threading.Thread(
         target=lambda: (stop.wait(), scheduler.shutdown(wait=False)), daemon=True
     ).start()
-    logger.info("Scheduler başladı", extra={"jobs": [j[0] for j in JOBS]})
+    logger.info("Scheduler başladı", extra={"jobs": [j[0] for j in jobs]})
     scheduler.start()
 
 

@@ -130,16 +130,20 @@ def keys(tmp_path_factory):
 
 @pytest.fixture
 def app(database_url, keys, engine):
-    with engine.begin() as conn:  # her test seed'lenmiş temiz bir kimlik verisiyle başlar
-        conn.execute(text("TRUNCATE audit_logs, refresh_tokens"))
-        conn.execute(text("TRUNCATE lead_status_history, lead_assignments, customer_contacts"))
-        conn.execute(text("UPDATE customers SET source_lead_id = NULL"))
-        conn.execute(text("DELETE FROM leads; DELETE FROM customers"))
-        conn.execute(text("UPDATE teams SET manager_id = NULL, deleted_by = NULL"))
+    with engine.begin() as conn:  # her test seed'lenmiş temiz bir veriyle başlar
         conn.execute(
-            text("UPDATE system_settings SET updated_by = NULL, value = '\"15.00\"'::jsonb")
+            text(
+                "TRUNCATE users, teams, leads, customers, product_categories, products, quotes, "
+                "quote_versions, sales, audit_logs, refresh_tokens, outbox, processed_messages, "
+                "role_permissions, system_settings CASCADE"
+            )
         )
-        conn.execute(text("DELETE FROM users; DELETE FROM teams; DELETE FROM role_permissions"))
+        conn.execute(
+            text(
+                "INSERT INTO system_settings (key, value, description) "
+                "VALUES ('discount_approval_threshold', '\"15.00\"', 'İndirim onay eşiği')"
+            )
+        )
         conn.execute(
             text("INSERT INTO role_permissions VALUES (:r, :p)"),
             [

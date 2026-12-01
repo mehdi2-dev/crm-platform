@@ -11,11 +11,16 @@ from typing import Self
 
 from sqlalchemy.orm import Session
 
+from crm.modules.catalog import facade as catalog_facade
+from crm.modules.catalog.adapters.outbound.sql import SqlCatalogRepository
 from crm.modules.customers import facade as customers_facade
 from crm.modules.customers.adapters.outbound.sql import SqlCustomerRepository
 from crm.modules.identity.facade import SqlUserDirectory
 from crm.modules.leads import facade as leads_facade
 from crm.modules.leads.adapters.outbound.sql import SqlLeadRepository
+from crm.modules.quotes import facade as quotes_facade
+from crm.modules.quotes.adapters.outbound.sql import SqlQuoteRepository
+from crm.modules.sales.adapters.outbound.sql import SqlSaleRepository
 from crm.platform.uow import SqlAlchemyUnitOfWork
 from crm.shared.application.ports import UnitOfWork
 from crm.shared.domain.access import Actor
@@ -74,11 +79,30 @@ class NoopOpenWork:
         return None
 
 
-class NoopUsage:
-    """quotes/sales modülleri gelene kadar müşteri hiçbir teklif/satışta kullanılmıyor."""
+class CustomerUsage:
+    """Teklifi olan müşteri silinemez (satış da tekliften doğar, is-kurallari §10)."""
+
+    def __init__(self, session: Session) -> None:
+        self._quotes = quotes_facade.QuotesGateway(session)
 
     def in_use(self, customer_id: uuid.UUID) -> bool:
-        return False
+        return self._quotes.customer_in_use(customer_id)
+
+
+class ProductUsage:
+    def __init__(self, session: Session) -> None:
+        self._quotes = quotes_facade.QuotesGateway(session)
+
+    def in_use(self, product_id: uuid.UUID) -> bool:
+        return self._quotes.product_in_use(product_id)
+
+
+class CustomerSnapshots:
+    def __init__(self, session: Session) -> None:
+        self._s = session
+
+    def snapshot(self, customer_id: uuid.UUID, actor: Actor | None) -> dict | None:
+        return customers_facade.customer_snapshot(self._s, customer_id, actor)
 
 
 class SqlLeadsUnitOfWork(SqlAlchemyUnitOfWork):
@@ -100,17 +124,50 @@ class SqlCustomersUnitOfWork(SqlAlchemyUnitOfWork):
         self.customers = SqlCustomerRepository(s)
         self.duplicates = SqlDuplicateLookup(s)
         self.users = SqlUserDirectory(s)
-        self.usage = NoopUsage()
+        self.usage = CustomerUsage(s)
         self.tasks = NoopOpenWork()
+        return self
+
+
+class SqlCatalogUnitOfWork(SqlAlchemyUnitOfWork):
+    def __enter__(self) -> Self:
+        super().__enter__()
+        self.catalog = SqlCatalogRepository(self.session)
+        self.usage = ProductUsage(self.session)
+        return self
+
+
+class SqlQuotesUnitOfWork(SqlAlchemyUnitOfWork):
+    def __enter__(self) -> Self:
+        super().__enter__()
+        s = self.session
+        self.quotes = SqlQuoteRepository(s)
+        self.customers = CustomerSnapshots(s)
+        self.products = catalog_facade.CatalogGateway(s)
+        self.users = SqlUserDirectory(s)
+        self.settings = self.users  # discount_threshold() identity facade'ında
+        return self
+
+
+class SqlSalesUnitOfWork(SqlAlchemyUnitOfWork):
+    def __enter__(self) -> Self:
+        super().__enter__()
+        s = self.session
+        self.sales = SqlSaleRepository(s)
+        self.quotes = quotes_facade.QuotesGateway(s)
+        self.stock = catalog_facade.CatalogGateway(s)
+        self.customers = CustomerSnapshots(s)
+        self.users = SqlUserDirectory(s)
         return self
 
 
 class OwnedRecordsTeamMover:
     """Kullanıcının ekibi değişince açık kayıtlarının `team_id`'si aynı transaction'da taşınır
-    (EK-12): açık lead'ler ve müşteriler. Teklif ve görevler ilgili modüllerle eklenecek."""
+    (EK-12): açık lead'ler, müşteriler ve açık teklifler. Görevler tasks modülüyle eklenecek."""
 
     def move(self, uow: UnitOfWork, user_id: uuid.UUID, new_team_id: uuid.UUID | None) -> None:
         session = uow.session  # type: ignore[attr-defined]
         session.flush()
         leads_facade.move_open_leads(session, user_id, new_team_id)
         customers_facade.move_customers(session, user_id, new_team_id)
+        quotes_facade.move_open_quotes(session, user_id, new_team_id)

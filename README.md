@@ -32,11 +32,15 @@ Kararların gerekçeleri için: [docs/mimari/onay-paketi.md](docs/mimari/onay-pa
 
 ```
 backend/                     Ana CRM (hexagonal: domain / application / adapters)
+libs/
+  crm_common/                Ayarlar, JSON log, correlation ID, problem+json, health
+  crm_messaging/             Zarf, topoloji, onaylı yayıncı, outbox relay, consumer çatısı, DLQ CLI
 services/
   notification-service/      Bildirim servisi
   pdf-service/               PDF servisi
   reporting-service/         Rapor servisi
 frontend/                    Vue arayüzü
+deploy/                      PostgreSQL init (servis başına veritabanı ve kullanıcı)
 docs/
   analiz/                    Gereksinimler, kullanım senaryoları, iş kuralları
   mimari/                    Mimari ve ER diyagramları
@@ -63,4 +67,24 @@ docs/
 3. **Entegrasyon:** RabbitMQ, yardımcı servisler, Redis, bildirimler
 4. **Tamamlama:** frontend, raporlar, hata senaryoları, testler, deployment
 
-Kurulum talimatları geliştirme başladığında eklenecek.
+## Geliştirme
+
+Gerekenler: Docker, [uv](https://docs.astral.sh/uv/) (Python 3.12'yi kendisi kurar).
+
+```bash
+cp .env.example .env
+docker compose up -d --build        # PostgreSQL, RabbitMQ, Redis, Mailpit ve CRM process'leri
+curl localhost:8000/health/ready    # API: http://localhost:8000/api/docs
+```
+
+RabbitMQ yönetim arayüzü: http://localhost:15672, e-posta kutusu (Mailpit): http://localhost:8025.
+
+```bash
+uv sync                                       # bağımlılıklar (uv.lock)
+uv run ruff check . && uv run ruff format --check .
+(cd backend && uv run lint-imports)           # hexagonal katman kuralları
+uv run pytest libs backend/tests/unit         # birim testler
+uv run pytest backend/tests/integration       # gerçek PostgreSQL + RabbitMQ (compose açıkken)
+```
+
+DLQ inceleme: `docker compose exec crm-consumer crm-dlq list <kuyruk>` (ayrıntı: [events.md §5.3](docs/api/events.md#53-dlq-inceleme-ve-yeniden-işleme-ac-07)).

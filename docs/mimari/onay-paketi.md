@@ -74,7 +74,7 @@ Diyagramlar: [C4 container](mimari.md#2-c4-container-diyagramı) · [Akışlar](
 | 9 | Satışta `FOR UPDATE` (teklif + ürünler id sırasıyla) + UNIQUE + CHECK; Redis lock yalnızca fail-open ön filtre | [0009](../adr/0009-es-zamanli-satis-ve-stok.md) |
 | 10 | Yalnızca tam iptal; temsilci 30 gün, sonrası yönetici/admin; stok iadesi + `SaleCancelled` | [0010](../adr/0010-satis-iptali.md) |
 | 11 | Transactional Outbox + `SKIP LOCKED` relay, at-least-once | [0011](../adr/0011-transactional-outbox.md) |
-| 12 | Topic exchange, (servis, event) başına quorum kuyruk, TTL'li retry, 3 deneme, DLQ + CLI; RPC için `pdf.rpc` direct exchange, kalıcı olmayan auto-delete kuyruk, retry/DLQ yok | [0012](../adr/0012-rabbitmq-topolojisi-retry-dlq.md) |
+| 12 | Topic exchange, (servis, event) başına quorum kuyruk, TTL'li retry, 3 deneme, DLQ + CLI; RPC için `pdf.rpc` direct exchange, auto-delete classic kuyruk, retry/DLQ yok | [0012](../adr/0012-rabbitmq-topolojisi-retry-dlq.md) |
 | 13 | `processed_messages` + doğal unique anahtarlarla idempotent consumer | [0013](../adr/0013-idempotent-consumer.md) |
 | 14 | Rapor talebi ve kapsam CRM'de, üretim Reporting'in kendi projeksiyonlarından; durum event'lerle döner; Asynchronous Request-Reply (202 + `Location` + `Retry-After`, isteğe bağlı `Idempotency-Key`), koreografili saga | [0014](../adr/0014-raporlama-mimarisi.md) |
 | 15 | nginx gateway; PDF/rapor indirmeyi ilgili servis JWT + snapshot yetkisiyle sunar; istisna: önizleme baytları CRM'den (≤5 MB, saklanmaz) | [0015](../adr/0015-dosya-indirme-ve-gateway.md) |

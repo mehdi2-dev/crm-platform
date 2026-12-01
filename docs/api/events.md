@@ -338,7 +338,7 @@ Onay sonucunu bildirir ve resmi PDF'i tetikler ([ADR-0027](../adr/0027-teklif-ka
 |---|---|---|
 | `<queue>` | `x-queue-type=quorum`, `x-dead-letter-exchange=crm.retry`, `x-dead-letter-routing-key=<queue>`, `x-delivery-limit=5` | `crm.events` ← routing key |
 | `<queue>.retry` | `x-queue-type=quorum`, `x-message-ttl=10000`, `x-dead-letter-exchange=""` (varsayılan), `x-dead-letter-routing-key=<queue>` | `crm.retry` ← `<queue>` |
-| `<queue>.dlq` | `x-queue-type=quorum` (TTL yok) | `crm.dlq` ← `<queue>` |
+| `<queue>.dlq` | `x-queue-type=quorum`, `x-delivery-limit=-1` (TTL yok; RabbitMQ 4'ün varsayılan 20 teslim sınırı listeleme sırasında mesaj düşürmesin diye kapalı) | `crm.dlq` ← `<queue>` |
 
 **Kuyruk tablosu:**
 
@@ -443,7 +443,7 @@ Event'lerden farklı olarak **senkron istek/yanıttır**: CRM yanıtı en fazla 
 | Öğe | Değer | Kim declare eder |
 |---|---|---|
 | Exchange | `pdf.rpc`, direct, durable | Topoloji tanımı (relay, crm-api, pdf-rpc; idempotent) |
-| Kuyruk | `pdf.rpc.render-preview`; **kalıcı değil, auto-delete, exclusive değil**; argüman yok | Yalnızca sunucu (`pdf-rpc`) |
+| Kuyruk | `pdf.rpc.render-preview`; **durable + auto-delete, exclusive değil**, `x-queue-type=classic`. RabbitMQ 4.4 kalıcı olmayan ve exclusive olmayan kuyrukları reddettiği için durable; son tüketici gidince kuyruk yine silinir | Yalnızca sunucu (`pdf-rpc`) |
 | Binding | `pdf.rpc` ← routing key `pdf.rpc.render-preview` | Sunucu |
 | Yanıt | Direct reply-to (`amq.rabbitmq.reply-to`), varsayılan exchange | – (broker sanal kuyruğu) |
 

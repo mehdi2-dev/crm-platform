@@ -1,6 +1,6 @@
 # Mimari Tasarım Onay Paketi
 
-> Gereksinim belgesi bölüm 8: *"Geliştirmeye başlamadan önce mimari tasarım onaya sunulmalıdır."* Bu sayfa onaylayıcının ilk okuyacağı özettir; ayrıntılar bağlantılı dokümanlardadır. **İstenen:** aşağıdaki kararların, varsayımların ve §6'da varsayılan cevaplarıyla kararlaştırılan maddelerin onayı. Değerlendiricinin senkron/asenkron ve mikroservis notuna yanıt: [§7](#7-değerlendirici-notuna-yanıt-senkronasenkron-ve-mikroservis), olası sorular: [§8](#8-olası-sorular-ve-kısa-cevaplar).
+> Gereksinim belgesi bölüm 8: *"Geliştirmeye başlamadan önce mimari tasarım onaya sunulmalıdır."* Bu sayfa onaylayıcının ilk okuyacağı özettir; ayrıntılar bağlantılı dokümanlardadır. **İstenen:** aşağıdaki kararların, varsayımların ve §6'da varsayılan cevaplarıyla kararlaştırılan maddelerin onayı. Olası sorular ve kısa cevaplar: [§7](#7-olası-sorular-ve-kısa-cevaplar).
 
 ## 1. Kapsam
 
@@ -99,17 +99,9 @@ Aşağıdaki sorular önerilen varsayılan cevaplarıyla karara bağlanmış ve 
 | 10 | Dosya depolama Docker volume yeterli mi, MinIO/S3 isteniyor mu? | Volume (port arkasında, sonradan değiştirilebilir) |
 | 11 | api-test-platform'u CI'da koşturmak için o projeye küçük bir CLI runner eklenmesi kabul mü? | Evet, alternatifi platform API'sini çağıran script |
 | 12 | Dağıtım hedefi yalnızca demo ortamı (tek sunucu, compose) mı? | Evet |
-| 13 | "Sync" derken servisler arası istek/yanıt mı, kuyruk istemcisinin sync/async yazılması mı kastediliyor? | Tasarım ikisini de kapsıyor (§7, [mimari §15](mimari.md#15-senkron-ve-asenkron-üç-eksen)) |
+| 13 | "Sync" derken servisler arası istek/yanıt mı, kuyruk istemcisinin sync/async yazılması mı kastediliyor? | Tasarım ikisini de kapsıyor ([mimari §15](mimari.md#15-senkron-ve-asenkron-üç-eksen)) |
 
-## 7. Değerlendirici notuna yanıt: senkron/asenkron ve mikroservis
-
-Not: *"Artık mimariyi kuruyoruz. Async ve sync queue sistemine bakacağız. Mikroservis kullanımını da araştır."* "Sync/async" üç ayrı eksende yanıtlandı. **İletişim stilinde** varsayılan asenkron event'tir; servisler arası senkron çağrıya yalnızca dört koşul birlikte sağlanınca izin verilir ve bugün iki örneği vardır: teklif PDF önizleme (RabbitMQ RPC, direct reply-to, 5 sn timeout, servis kapalıyken `mandatory` ile anında 503) ve admin sistem durumu (servislerin `/health/ready` uçlarına REST, 2 sn timeout). **İşleme zamanında** kısa iş kuralları istek içinde, PDF/rapor/bildirim kuyrukla arka plandadır; rapor akışı Asynchronous Request-Reply kalıbıdır (202 + `Location` + `Retry-After`). **İstemci I/O modelinde** kütüphaneler senkrondur (pika `pika.Connection`); async I/O bir uygulama detayı, async protokol mimari bir karardır. Testlerde "sync queue" karşılığı in-process sync adapter'dır.
-
-Mikroservis araştırmasının sonucu: kritik iş (satış/stok) monolith'te tek transaction'da kalır, çünkü bu ölçekte mikroservis maliyeti karşılığını vermez (Fowler, *Microservice Premium*) ve belge bunu istiyor; yalnızca arka planda çalışan, ayrışabilen ve bağımsız ölçeklenen üç iş ayrı servistir. Bu sınırlarda database per service (DB yetkisiyle), outbox, koreografili saga, idempotent consumer, retry/DLQ, timeout + circuit breaker, gateway ve versiyonlu sözleşmeler uygulanır; servis keşfi için Compose DNS yeterlidir. Distributed monolith riski çalışma zamanında senkron zincir yasağıyla, tasarım zamanında geriye uyumlu sözleşme ve CI sözleşme testiyle önlenir.
-
-Ayrıntı: [mimari §15 Senkron ve asenkron: üç eksen](mimari.md#15-senkron-ve-asenkron-üç-eksen) · [mimari §16 Mikroservis yaklaşımı](mimari.md#16-mikroservis-yaklaşımı) · [ADR-0025](../adr/0025-servisler-arasi-iletisim-stili.md) · [ADR-0026](../adr/0026-teklif-pdf-onizleme-rpc.md) · [ADR-0002](../adr/0002-teknoloji-yigini-ve-senkron-model.md) · [RPC sözleşmesi](../api/events.md#8-rpc-teklif-pdf-önizleme)
-
-## 8. Olası sorular ve kısa cevaplar
+## 7. Olası sorular ve kısa cevaplar
 
 **Neden çoğunlukla asenkron?** Event, üreticiyi tüketicinin ayakta olmasından bağımsız kılar: PDF veya bildirim servisi kapalıyken satış yapılır, iş kuyrukta bekler (AC-06). Outbox sayesinde broker kesintisinde event kaybolmaz (AC-04); bir tüketicinin hatası yalnızca kendi kuyruğunu etkiler (retry/DLQ).
 
@@ -127,7 +119,7 @@ Ayrıntı: [mimari §15 Senkron ve asenkron: üç eksen](mimari.md#15-senkron-ve
 
 **Neden her şey mikroservis değil?** Belge CRM'i modüler monolith istiyor ve bu ölçekte mikroservis maliyeti (ağ hataları, nihai tutarlılık, operasyon) karşılığını vermez (Fowler, *Microservice Premium*). Satış/stok bölünürse saga ve dağıtık kilit gerekir. Modül sınırları import-linter ile korunduğundan gerekirse bir modül ileride ayrıştırılabilir.
 
-## 9. Dokümanlar
+## 8. Dokümanlar
 
 | Doküman | İçerik |
 |---|---|

@@ -26,5 +26,5 @@ Teklifte birden fazla ürün ve indirim olabilir; "belirlenen indirim sınırı"
 
 ## Değerlendirilen alternatifler
 - **Kalem bazlı eşik:** genel indirimle dolanılabilir.
-- **Rol/ekip bazlı farklı eşikler:** esnek ama belge tek "belirlenen sınır" diyor; onay paketi açık sorusu olarak bırakıldı.
+- **Rol/ekip bazlı farklı eşikler:** esnek ama belge tek "belirlenen sınır" diyor; tek global eşik kararlaştırıldı (onay paketi §6, karar 1).
 - **Her teklifin onaydan geçmesi:** yöneticiye gereksiz yük; belge yalnızca sınır aşımında onay istiyor.

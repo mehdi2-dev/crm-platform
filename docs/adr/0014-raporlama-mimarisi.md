@@ -25,7 +25,7 @@ Büyük raporlar ve Excel çıktıları arka planda Reporting Service'te üretil
 - (+) AC-08: durum `queued → completed/failed` olarak izlenir; Reporting kapalıyken talep `queued` bekler.
 - (−) CRM'de `running` durumu görünmez (yalnızca queued/completed/failed); ihtiyaç olursa `ReportStarted` event'i eklenebilir.
 - (−) Projeksiyonlar event akışından önceki veriyi içermez; ilk kurulumda boştur, mevcut veri için gerekirse yeniden oynatma (backfill) komutu eklenir.
-- Rapor dosyaları varsayılan 30 gün saklanır, sonra `reporting-worker` dosyayı siler ve `report_jobs.file_path`'i boşaltır; indirme 404 `report_not_found` döner (onay paketi soru 9).
+- Rapor dosyaları varsayılan 30 gün saklanır, sonra `reporting-worker` dosyayı siler ve `report_jobs.file_path`'i boşaltır; indirme 404 `report_not_found` döner (onay paketi §6, karar 9).
 - Çöken worker'da `running` kalan işler `heartbeat_at` ile tespit edilip en fazla 3 kez yeniden kuyruğa alınır.
 
 ## Değerlendirilen alternatifler

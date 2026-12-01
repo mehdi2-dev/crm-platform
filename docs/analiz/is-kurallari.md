@@ -224,7 +224,7 @@ Her istek bir `Actor(user_id, role, team_id, permissions)` taşır. Repository'l
 
 - Kapsam dışı kayıt **yok sayılır**: listede görünmez, detay/güncelleme/alt kaynak istekleri **404** döner.
 - Sahiplik değişikliği: kayıt yeniden atandığında `owner_id` ve `team_id` birlikte güncellenir. Kullanıcının ekibi değişirse, sahip olduğu **açık** kayıtların (açık lead, müşteri, `draft`/`pending_approval`/`approved` teklif, açık görev) `team_id`'si aynı transaction'da yeni ekibe taşınır; satışlar ve kapanmış teklifler satış/kapanış anındaki ekipte kalır (EK-12).
-- Müşteri yeniden atandığında yalnızca açık görevler aktarılır; mevcut teklif ve satışlar eski sahibinde kalır (bkz. onay paketi açık soru).
+- Müşteri yeniden atandığında yalnızca açık görevler aktarılır; mevcut teklif ve satışlar eski sahibinde kalır (onay paketi §6, karar 3).
 
 ## 10. Silme ve denetim kuralları
 

@@ -24,7 +24,7 @@ Domain kuralları unit test, API/DB/queue entegrasyonları integration test ile 
 ## Sonuçlar
 - (+) Her kabul kriterinin bir otomatik testi vardır ([gereksinimler §9](../analiz/gereksinimler.md#9-kabul-kriterleri-izlenebilirlik-tablosu)).
 - (−) Integration testleri daha yavaştır; kesinti ve uçtan uca testler main ve nightly'de koşar.
-- (−) api-test-platform'da komut satırı koşturucu yoksa küçük bir CLI/script eklenmesi gerekir (açık soru).
+- (−) api-test-platform'a küçük bir CLI runner (`run-collection`) eklenir (onay paketi §6, karar 11).
 
 ## Değerlendirilen alternatifler
 - **SQLite ile hızlı integration:** kilit ve constraint davranışları farklı, yanlış güven verir.

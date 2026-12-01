@@ -1,6 +1,6 @@
 # Mimari Tasarım Onay Paketi
 
-> Gereksinim belgesi bölüm 8: *"Geliştirmeye başlamadan önce mimari tasarım onaya sunulmalıdır."* Bu sayfa onaylayıcının ilk okuyacağı özettir; ayrıntılar bağlantılı dokümanlardadır. **İstenen:** aşağıdaki kararların ve varsayımların onayı ile §6'daki soruların yanıtı. Değerlendiricinin senkron/asenkron ve mikroservis notuna yanıt: [§7](#7-değerlendirici-notuna-yanıt-senkronasenkron-ve-mikroservis), olası sorular: [§8](#8-olası-sorular-ve-kısa-cevaplar).
+> Gereksinim belgesi bölüm 8: *"Geliştirmeye başlamadan önce mimari tasarım onaya sunulmalıdır."* Bu sayfa onaylayıcının ilk okuyacağı özettir; ayrıntılar bağlantılı dokümanlardadır. **İstenen:** aşağıdaki kararların, varsayımların ve §6'da varsayılan cevaplarıyla kararlaştırılan maddelerin onayı. Değerlendiricinin senkron/asenkron ve mikroservis notuna yanıt: [§7](#7-değerlendirici-notuna-yanıt-senkronasenkron-ve-mikroservis), olası sorular: [§8](#8-olası-sorular-ve-kısa-cevaplar).
 
 ## 1. Kapsam
 
@@ -81,9 +81,11 @@ Tam tablo: [gereksinimler §9](../analiz/gereksinimler.md#9-kabul-kriterleri-izl
 7. Geliştirmede e-posta Mailpit'e gider; gerçek SMTP bilgisi dağıtım aşamasında verilir.
 8. Yardımcı servislerdeki yetki snapshot'ı event anındadır; sonraki sahiplik değişiklikleri eski belgelere yansımaz (sahip erişimi korunur).
 
-## 6. Onay için bekleyen sorular
+## 6. Varsayılan cevaplarla kararlaştırılan sorular
 
-| # | Soru | Önerilen varsayılan |
+Aşağıdaki sorular önerilen varsayılan cevaplarıyla karara bağlanmış ve dokümanlara bu şekilde işlenmiştir. Onaylayıcı farklı bir tercih belirtirse ilgili ADR güncellenir.
+
+| # | Soru | Karar |
 |---|---|---|
 | 1 | İndirim eşiği tek ve global mi kalsın, yoksa rol/ekip/kategori bazlı farklı eşikler gerekiyor mu? | Tek global %15 |
 | 2 | Yöneticinin kendi teklifi eşik aşarsa onayı admin mi vermeli? | Evet, kimse kendi teklifini onaylayamaz |

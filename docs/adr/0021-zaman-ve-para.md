@@ -19,7 +19,7 @@ Teklif geçerlilik tarihi, iş günü bazlı görev son tarihi ve rapor tarih fi
 
 ## Sonuçlar
 - (+) Teklif, satış ve rapor tutarları her yerde aynıdır.
-- (−) Resmi tatiller iş günü hesabında dikkate alınmaz (açık soru).
+- (−) Resmi tatiller iş günü hesabında dikkate alınmaz, yalnızca hafta sonu atlanır (onay paketi §6, karar 5).
 - (−) Çoklu para birimi yoktur; `currency` kolonu ileride genişleme için `CHECK = 'TRY'` ile tutulur.
 
 ## Değerlendirilen alternatifler

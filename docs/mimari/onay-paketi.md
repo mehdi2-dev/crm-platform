@@ -12,6 +12,40 @@
 
 ## 2. Mimari bir bakışta
 
+### Sade model: satış süreci
+
+```mermaid
+flowchart TD
+    L["Lead<br/><small>Temsilciye atanır</small>"] --> M["Müşteri<br/><small>Bireysel veya kurumsal</small>"]
+    L -.-> G["Arama görevi<br/><small>Otomatik oluşur</small>"]
+    M --> T["Teklif<br/><small>Çok kalemli, versiyonlu</small>"]
+    T -- "İndirim %15 ve altı" --> OT["Onaylı teklif<br/><small>Satışa hazır</small>"]
+    T -- "İndirim %15 üstü" --> YO["Yönetici onayı"]
+    YO -- "Onay" --> OT
+    OT --> S["Satış<br/><small>Stok düşer</small>"]
+    S -.-> I["İptal<br/><small>30 gün, stok iadesi</small>"]
+```
+
+Lead atanınca temsilciye otomatik arama görevi açılır. İndirim eşiği aşılırsa teklif yönetici onayına gider. Onaylı teklif değiştirilemez, yalnızca revize edilir. Satışta stok düşer, iptalde iade edilir.
+
+### Sade model: sistem
+
+```mermaid
+flowchart TD
+    K["Kullanıcı"] --> C["Ana CRM<br/><small>Lead, müşteri, teklif, satış, görev</small>"]
+    C --> DB[("Veritabanı<br/><small>PostgreSQL</small>")]
+    C --> Q["Mesaj kuyruğu<br/><small>RabbitMQ</small>"]
+    Q --> N["Bildirim servisi<br/><small>E-posta, anlık</small>"]
+    Q --> P["PDF servisi<br/><small>Teklif belgeleri</small>"]
+    Q --> R["Rapor servisi<br/><small>Excel raporları</small>"]
+```
+
+Ana iş kuralları tek uygulamada (Ana CRM) çalışır; satış ve stok tek işlemde güncellenir. Bildirim, PDF ve rapor işleri kuyruk üzerinden ayrı servislerde arka planda yapılır; bu servisler kapalıyken de satış devam eder. Tek senkron istisna teklif PDF önizlemesidir.
+
+**Roller:** satış temsilcisi kendi kayıtlarını, yönetici ekibinin kayıtlarını görür ve indirim onayı verir, admin her şeyi görür ve sistemi yönetir.
+
+### Teknik özet
+
 - **Ana CRM:** modüler monolith (9 modül), her modül hexagonal; sınırlar import-linter ile CI'da zorlanır. Aynı kod dört process: API, outbox relay, scheduler, consumer.
 - **Yardımcı servisler:** Notification, PDF, Reporting; ayrı uygulama, **ayrı veritabanı ve DB kullanıcısı** (CRM veritabanına bağlanma yetkileri yok), CRM ile varsayılan olarak **RabbitMQ event'leri** üzerinden konuşur ve CRM'i senkron çağırmaz; ihtiyaç duydukları veri event'teki snapshot'tadır.
 - **Senkron/asenkron:** varsayılan asenkron event. Servisler arası senkron yalnızca iki okuma çağrısı: teklif PDF önizleme (RabbitMQ RPC, 5 sn, servis kapalıysa 503) ve admin sistem durumu (REST sağlık sorgusu, 2 sn); ikisi de dört koşulu sağlar ve hiçbir yazma transaction'ının içinde değildir. Rapor Asynchronous Request-Reply (202 + `Location` + `Retry-After`). Kütüphaneler senkron (pika): async I/O uygulama detayı, async protokol mimari karardır.

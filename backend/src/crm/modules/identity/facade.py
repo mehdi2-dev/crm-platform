@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from crm.modules.identity.adapters.outbound.models import role_permissions, users
+from crm.shared.application.directory import UserRef
 from crm.shared.application.ports import Cache
 from crm.shared.domain.access import Actor, Role
 
@@ -71,3 +72,21 @@ def make_actor_provider(
         )
 
     return provide
+
+
+class SqlUserDirectory:
+    """`UserDirectory` portu: diğer modüller kullanıcı bilgisini çağıranın session'ından okur."""
+
+    def __init__(self, session: Session) -> None:
+        self._s = session
+
+    def get(self, user_id: uuid.UUID) -> UserRef | None:
+        row = self._s.execute(
+            select(
+                users.c.id, users.c.full_name, users.c.email, users.c.role, users.c.team_id,
+                users.c.is_active,
+            ).where(users.c.id == user_id)
+        ).first()  # fmt: skip
+        if row is None:
+            return None
+        return UserRef(row.id, row.full_name, row.email, Role(row.role), row.team_id, row.is_active)

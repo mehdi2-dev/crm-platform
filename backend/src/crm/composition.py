@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import uuid
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
+from types import SimpleNamespace
 
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
@@ -15,27 +15,21 @@ from crm.config import Settings
 from crm.modules.audit.adapters.outbound.sql import SqlAuditReader
 from crm.modules.audit.application.queries import AuditFilters, ListAuditLogs
 from crm.modules.audit.facade import audit_logger_factory
+from crm.modules.customers.application import use_cases as customers_uc
 from crm.modules.identity.adapters.outbound.security import BcryptPasswordHasher, RsaTokenIssuer
 from crm.modules.identity.adapters.outbound.uow import SqlIdentityUnitOfWork
 from crm.modules.identity.composition import IdentityUseCases, build_identity
 from crm.modules.identity.facade import make_actor_provider
+from crm.modules.leads.application import use_cases as leads_uc
 from crm.platform.clock import SystemClock
 from crm.platform.db import make_engine, make_session_factory
 from crm.platform.redis import RedisAuthCache, RedisCache, RedisLoginRateLimiter, make_client
 from crm.platform.uow import SqlAlchemyUnitOfWork
 from crm.shared.application.pagination import PageRequest
-from crm.shared.application.ports import UnitOfWork
 from crm.shared.domain.access import Actor
+from crm.wiring import OwnedRecordsTeamMover, SqlCustomersUnitOfWork, SqlLeadsUnitOfWork
 from crm_common.jwt import TokenVerifier, load_public_keys
 from crm_messaging.idempotency import Handler
-
-
-class NoopTeamMover:
-    """Kullanıcının ekibi değişince açık kayıtlarını taşıyan modüller (leads, customers,
-    quotes, tasks) henüz yok; geldikçe facade'ları burada zincirlenecek (EK-12)."""
-
-    def move(self, uow: UnitOfWork, user_id: uuid.UUID, new_team_id: uuid.UUID | None) -> None:
-        return None
 
 
 @dataclass
@@ -96,8 +90,43 @@ class Container:
             tokens=self.token_issuer,
             limiter=RedisLoginRateLimiter(self.redis),
             cache=RedisAuthCache(self.cache),
-            mover=NoopTeamMover(),
+            mover=OwnedRecordsTeamMover(),
             clock=self.clock,
+        )
+
+    # --- lead ve müşteri ------------------------------------------------------------
+    def leads_unit_of_work(self) -> SqlLeadsUnitOfWork:
+        return SqlLeadsUnitOfWork(self.session_factory, audit_logger_factory)
+
+    def customers_unit_of_work(self) -> SqlCustomersUnitOfWork:
+        return SqlCustomersUnitOfWork(self.session_factory, audit_logger_factory)
+
+    @cached_property
+    def leads(self) -> SimpleNamespace:
+        uow, clock = self.leads_unit_of_work, self.clock
+        return SimpleNamespace(
+            list=leads_uc.ListLeads(uow),
+            get=leads_uc.GetLead(uow),
+            create=leads_uc.CreateLead(uow, clock),
+            update=leads_uc.UpdateLead(uow, clock),
+            delete=leads_uc.DeleteLead(uow, clock),
+            change_status=leads_uc.ChangeLeadStatus(uow, clock),
+            assign=leads_uc.AssignLead(uow, clock),
+            convert=leads_uc.ConvertLead(uow, clock),
+            check_duplicates=leads_uc.CheckDuplicates(uow),
+        )
+
+    @cached_property
+    def customers(self) -> SimpleNamespace:
+        uow, clock = self.customers_unit_of_work, self.clock
+        return SimpleNamespace(
+            list=customers_uc.ListCustomers(uow),
+            get=customers_uc.GetCustomer(uow),
+            create=customers_uc.CreateCustomer(uow, clock),
+            update=customers_uc.UpdateCustomer(uow, clock),
+            delete=customers_uc.DeleteCustomer(uow, clock),
+            assign=customers_uc.AssignCustomer(uow, clock),
+            contacts=customers_uc.ManageContacts(uow, clock),
         )
 
     def list_audit_logs(self, actor: Actor, filters: AuditFilters, page: PageRequest):

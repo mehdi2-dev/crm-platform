@@ -21,12 +21,21 @@ def put_in_dlq(amqp) -> Envelope:
     return envelope
 
 
-def count(amqp, queue):
-    ch = amqp.channel()
-    try:
-        return ch.queue_declare(queue, passive=True).method.message_count
-    finally:
-        ch.close()
+def count(amqp, queue, expected=None, timeout=3.0):
+    """Kuyruktaki hazır mesaj sayısı. CLI kanalı kapatınca ack'lenmeyen mesajlar kuyruğa
+    asenkron döner; beklenen değer verilirse kısa süre ona ulaşmasını bekler."""
+    import time
+
+    deadline = time.monotonic() + timeout
+    while True:
+        ch = amqp.channel()
+        try:
+            value = ch.queue_declare(queue, passive=True).method.message_count
+        finally:
+            ch.close()
+        if expected is None or value == expected or time.monotonic() > deadline:
+            return value
+        time.sleep(0.05)
 
 
 def test_listing_many_times_never_loses_dlq_messages(amqp, amqp_url, capsys):
@@ -35,7 +44,7 @@ def test_listing_many_times_never_loses_dlq_messages(amqp, amqp_url, capsys):
     for _ in range(25):
         assert dlq_cli.main(["--amqp-url", amqp_url, "list", QUEUE]) == 0
     assert str(envelope.message_id) in capsys.readouterr().out
-    assert count(amqp, f"{QUEUE}.dlq") == 1
+    assert count(amqp, f"{QUEUE}.dlq", expected=1) == 1
 
 
 def test_replay_sends_only_to_original_queue_with_clean_headers(amqp, amqp_url, get_one):
@@ -47,7 +56,7 @@ def test_replay_sends_only_to_original_queue_with_clean_headers(amqp, amqp_url, 
     props, body = get_one(amqp, QUEUE)
     assert Envelope.from_body(body).message_id == envelope.message_id
     assert "x-error-type" not in props.headers and "x-death" not in props.headers
-    assert count(amqp, f"{QUEUE}.dlq") == 0
+    assert count(amqp, f"{QUEUE}.dlq", expected=0) == 0
     assert count(amqp, "reporting.quote-created") == 0  # diğer tüketicilere gitmez
 
 
@@ -60,7 +69,7 @@ def test_purge_removes_one_message(amqp, amqp_url):
         )
         == 0
     )
-    assert count(amqp, f"{QUEUE}.dlq") == 1
+    assert count(amqp, f"{QUEUE}.dlq", expected=1) == 1
 
 
 def test_unknown_queue_is_refused(amqp_url):

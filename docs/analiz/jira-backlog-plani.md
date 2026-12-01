@@ -1,8 +1,11 @@
 # CRM Platformu – Backlog ve Takvim
 
-> Teslim: **Pazartesi, 7 Aralık 2026**. 10 epik, 55 iş (Jira: CRM-1 … CRM-65). Her işin son tarihi takvimdeki gününe göre verilmiştir.
+> Teslim: **Pazartesi, 7 Aralık 2026**. 10 epik, 58 iş (Jira: CRM-1 … CRM-65; 56–58 Jira'ya eklenecek). Her işin son tarihi takvimdeki gününe göre verilmiştir.
 > 53–55 numaralı işler değerlendiricinin "sync/async kuyruk ve mikroservis" notu üzerine eklendi (Jira etiketi `sync-iletisim`).
 > Sıralama, araştırma raporundaki bulgulara göre düzenlendi: analiz ve onay önce; outbox, consumer ve scheduler altyapısı iş modüllerinden önce.
+> Mimari 01.12'de onaylandı. 56–58 numaralı işler onaylayıcının uç durum notlarından geldi.
+
+**Çalışma şekli (onaylayıcının isteği):** modül modül ilerlenir, hepsine birden başlanmaz. Sıra: (1) mimari iskelet ve altyapı (Epik 2–3), (2) kimlik ve giriş (Epik 4), (3) lead ve müşteri, (4) ürün, teklif, satış, (5) görevler, (6) yardımcı servisler, (7) frontend. Her modül kendi branch'i ve PR'ı ile biter. Modül testleri geçmeden ve gözden geçirilmeden bir sonrakine başlanmaz.
 
 | Gün | Tarih | Odak |
 |---|---|---|
@@ -64,12 +67,15 @@
 33. [Hikaye] Satış temsilcisi olarak onaylı tekliften satış oluşturmak istiyorum — `FOR UPDATE`, `sales.quote_id UNIQUE`, `SaleCompleted`. Kabul: süresi dolmuş/onaysız teklif 409; stok yetersizse satış yok.
 34. [Hikaye] Satışı iptal etmek istiyorum — Tam iptal, stok iadesi, `SaleCancelled`, 30 gün kuralı.
 35. [Görev] Eş zamanlı satış integration testleri — Aynı teklif iki kez; aynı stok için yarışan iki satış. Kabul: tek satış, stok negatif değil.
+56. [Hikaye] Temsilci olarak teklifimin onaylandığını veya reddedildiğini bildirimle öğrenmek istiyorum — `QuoteDecided` (`quote.decided.approved|rejected`), ret gerekçesi bildirimde; otomatik onayda bildirim yok (ADR-0027).
+57. [Görev] Taslak ve resmi teklif PDF'i — Taslakta "TASLAK – ONAYLANMAMIŞTIR" filigranı; resmi PDF yalnızca `quote.decided.approved` ile; `documents.variant` (ADR-0028). Kabul: onay bekleyen teklifin indirilen PDF'i filigranlı.
 
 ## EPİK 7: Görev ve aktivite yönetimi (Faz 2 – Ana CRM) — Gün 4
 36. [Hikaye] Görev oluşturmak, atamak ve tamamlamak istiyorum — Tip, öncelik, son tarih; gecikmiş filtresi.
 37. [Görev] LeadAssigned ile arama görevi oluşturan consumer — Kabul: aynı mesaj iki kez işlenince tek görev.
 38. [Görev] Gecikme ve süre dolumu job'ları — `TaskOverdue` (görev başına bir kez) ve teklif süre dolumu.
 39. [Hikaye] Temsilci değiştiğinde açık görevlerin aktarılmasını istiyorum — Tek transaction, audit, yeni `LeadAssigned`.
+58. [Görev] Devirde görev zamanlarını yenile — Aktarılan açık görevlerde `overdue_notified_at = NULL`; `lead_assigned` görevin `due_at`'i yeni atanma anına göre (ADR-0022). Kabul: gecikmiş görev devralan yeni sahip 5 dk içinde bildirim alır.
 
 ## EPİK 8: Bildirim, PDF ve raporlama servisleri (Faz 3 – Entegrasyon) — Gün 5
 40. [Hikaye] Kullanıcı olarak sistem içi ve e-posta bildirimi almak istiyorum — Notification Service; LeadAssigned, QuoteApprovalRequested, SaleCompleted, SaleCancelled, TaskOverdue, rapor sonuçları. Kabul: tekrar mesaj tek bildirim.

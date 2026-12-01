@@ -1,6 +1,6 @@
 # ADR-0007: Teklif versiyonlama, durum makinesi ve fiyat snapshot'ı
 
-- **Durum:** Önerildi (onay bekliyor)
+- **Durum:** Kabul edildi (2026-12-01)
 - **Tarih:** 2026-11-30
 - **İlgili:** FR-17, FR-19, FR-21, FR-22, BR-07, BR-10…BR-12
 

@@ -1,6 +1,6 @@
 # ADR-0005: Yetki modeli ve kayıt görünürlüğü
 
-- **Durum:** Önerildi (onay bekliyor)
+- **Durum:** Kabul edildi (2026-12-01)
 - **Tarih:** 2026-11-30
 - **İlgili:** FR-01…FR-04, BR-01, BR-02, AC-02
 

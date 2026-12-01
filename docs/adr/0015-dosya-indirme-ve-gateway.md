@@ -1,6 +1,6 @@
 # ADR-0015: Dosya indirme ve API gateway
 
-- **Durum:** Önerildi (onay bekliyor)
+- **Durum:** Kabul edildi (2026-12-01)
 - **Tarih:** 2026-11-30
 - **İlgili:** FR-22, FR-33, AC-02, NFR-08
 

@@ -624,7 +624,7 @@ erDiagram
 |---|---|---|
 | id | uuid | PK |
 | recipient_user_id | uuid | NN (CRM kullanıcı id'si; FK yok, farklı DB) |
-| type | varchar(40) | NN, CHECK IN (lead_assigned, quote_approval_requested, sale_completed, sale_cancelled, report_completed, report_failed, task_overdue) |
+| type | varchar(40) | NN, CHECK IN (lead_assigned, quote_approval_requested, quote_decided, sale_completed, sale_cancelled, report_completed, report_failed, task_overdue) |
 | title | varchar(200) | NN |
 | body | text | NN |
 | entity_type | varchar(40) | NN (lead, quote, sale, task, report) |
@@ -667,8 +667,9 @@ erDiagram
 | document_type | varchar(10) | NN, CHECK IN (quote, sale) |
 | entity_id | uuid | NN (quote_id veya sale_id) |
 | version_no | integer | NN (teklif versiyonu; satış için 1) |
+| variant | varchar(10) | NN, CHECK IN (draft, final). Teklifte `draft` = "TASLAK – ONAYLANMAMIŞTIR" filigranlı, `final` = onaylı versiyonun resmi belgesi; satış belgesi her zaman `final` |
 | document_number | varchar(20) | NN (quote_number / sale_number) |
-| file_path | varchar(300) | NN (volume içi göreli yol, deterministik: `quote/{entity_id}/v{n}.pdf`) |
+| file_path | varchar(300) | NN (volume içi göreli yol, deterministik: `quote/{entity_id}/v{n}-{variant}.pdf`) |
 | file_size | bigint | NN |
 | sha256 | char(64) | NN |
 | owner_id | uuid | NN (yetki snapshot'ı) |
@@ -677,7 +678,7 @@ erDiagram
 | correlation_id | varchar(64) | NULL |
 | generated_at | timestamptz | NN |
 
-`uq_documents_type_entity_version` UNIQUE (document_type, entity_id, version_no).
+`uq_documents_type_entity_version_variant` UNIQUE (document_type, entity_id, version_no, variant).
 
 ### 3.3 Reporting (`reporting` veritabanı)
 

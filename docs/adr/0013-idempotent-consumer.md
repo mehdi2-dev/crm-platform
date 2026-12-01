@@ -1,6 +1,6 @@
 # ADR-0013: Idempotent consumer
 
-- **Durum:** Önerildi (onay bekliyor)
+- **Durum:** Kabul edildi (2026-12-01)
 - **Tarih:** 2026-11-30
 - **İlgili:** NFR-17, AC-05
 

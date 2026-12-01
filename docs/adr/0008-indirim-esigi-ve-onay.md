@@ -1,6 +1,6 @@
 # ADR-0008: İndirim eşiği ve yönetici onayı
 
-- **Durum:** Önerildi (onay bekliyor)
+- **Durum:** Kabul edildi (2026-12-01)
 - **Tarih:** 2026-11-30
 - **İlgili:** FR-18, FR-20, BR-08, BR-09
 

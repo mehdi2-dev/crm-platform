@@ -1,6 +1,6 @@
 # ADR-0004: JWT RS256 ile kimlik doğrulama
 
-- **Durum:** Önerildi (onay bekliyor)
+- **Durum:** Kabul edildi (2026-12-01)
 - **Tarih:** 2026-11-30
 - **İlgili:** NFR-24, NFR-26
 

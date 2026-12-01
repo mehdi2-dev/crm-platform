@@ -1,6 +1,6 @@
 # ADR-0018: Soft delete ve denetim kayıtları
 
-- **Durum:** Önerildi (onay bekliyor)
+- **Durum:** Kabul edildi (2026-12-01)
 - **Tarih:** 2026-11-30
 - **İlgili:** BR-19, BR-20, FR-34
 

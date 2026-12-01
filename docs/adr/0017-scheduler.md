@@ -1,6 +1,6 @@
 # ADR-0017: Zamanlanmış görevler (scheduler)
 
-- **Durum:** Önerildi (onay bekliyor)
+- **Durum:** Kabul edildi (2026-12-01)
 - **Tarih:** 2026-11-30
 - **İlgili:** NFR-30, FR-19, FR-28, BR-04
 

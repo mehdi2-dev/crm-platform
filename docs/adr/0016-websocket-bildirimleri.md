@@ -1,6 +1,6 @@
 # ADR-0016: WebSocket ile anlık bildirim
 
-- **Durum:** Önerildi (onay bekliyor)
+- **Durum:** Kabul edildi (2026-12-01)
 - **Tarih:** 2026-11-30
 - **İlgili:** FR-29, NFR-29
 

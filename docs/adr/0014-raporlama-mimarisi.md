@@ -1,6 +1,6 @@
 # ADR-0014: Raporlama mimarisi
 
-- **Durum:** Önerildi (onay bekliyor)
+- **Durum:** Kabul edildi (2026-12-01)
 - **Tarih:** 2026-11-30
 - **İlgili:** FR-31…FR-33, NFR-06, NFR-11, AC-08
 

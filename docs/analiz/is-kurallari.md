@@ -64,10 +64,10 @@ stateDiagram-v2
 | Kimden | Kime | Kim yapabilir | Koşul / yan etki |
 |---|---|---|---|
 | – | `draft` (v1) | Kapsam içinde `quotes.create` | Müşteri kapsam içinde; ≥1 kalem; ürünler aktif; `valid_until ≥ bugün` (İstanbul). `QuoteCreated`. |
-| `draft` | `approved` | Kapsam içinde `quotes.submit` | Efektif indirim ≤ eşik. `approval_required=false`, eşik snapshot'ı `discount_threshold`'a yazılır. Event yok. |
+| `draft` | `approved` | Kapsam içinde `quotes.submit` | Efektif indirim ≤ eşik. `approval_required=false`, eşik snapshot'ı `discount_threshold`'a yazılır. `QuoteDecided` (`approved`, `auto_approved=true`): resmi PDF üretilir, bildirim gitmez. |
 | `draft` | `pending_approval` | Kapsam içinde `quotes.submit` | Efektif indirim > eşik. `QuoteApprovalRequested` (alıcılar: onaylayabilecek kişiler). |
-| `pending_approval` | `approved` | Teklif sahibinin ekip yöneticisi veya admin (`quotes.approve`) | Kendi teklifini kimse onaylayamaz (403 `self_approval_forbidden`). Süre dolmamış olmalı. |
-| `pending_approval` | `rejected` | Aynı onaylayıcılar | `reason` zorunlu → `decision_reason`. |
+| `pending_approval` | `approved` | Teklif sahibinin ekip yöneticisi veya admin (`quotes.approve`) | Kendi teklifini kimse onaylayamaz (403 `self_approval_forbidden`). Süre dolmamış olmalı. `QuoteDecided` (`approved`): teklif sahibine bildirim + e-posta, resmi PDF üretilir. |
+| `pending_approval` | `rejected` | Aynı onaylayıcılar | `reason` zorunlu → `decision_reason`. `QuoteDecided` (`rejected`): teklif sahibine gerekçeli bildirim + e-posta. |
 | `approved` | `converted` | Kapsam içinde `sales.create` | Yalnızca satış use case'i içinde ([§5](#5-satış-kuralları)). |
 | `draft`, `pending_approval`, `approved` | `expired` | Sistem (scheduler) veya satış/submit/onay anındaki kontrol | `valid_until` gün sonu (Europe/Istanbul) geçti. |
 | `draft`, `approved`, `rejected` | `superseded` + yeni `draft` | Kapsam içinde `quotes.update` | `POST /quotes/{id}/revisions` tam içerikle yeni versiyon açar; `version_no + 1`; onay süreci sıfırlanır. `QuoteRevised`. |
@@ -76,6 +76,7 @@ stateDiagram-v2
 
 Diğer kurallar:
 - Versiyonlar **yerinde düzenlenmez**; taslağı değiştirmek de revizyondur. Böylece her versiyonun PDF'i içeriğiyle birebir eşleşir.
+- **Taslak ve resmi PDF** ([ADR-0028](../adr/0028-taslak-ve-resmi-teklif-pdf.md)): `QuoteCreated`/`QuoteRevised` ile üretilen PDF her sayfada "TASLAK – ONAYLANMAMIŞTIR" filigranı taşır. Filigransız **resmi** PDF yalnızca versiyon `approved` olduğunda (`QuoteDecided`, `approved`) üretilir. İndirme ucu resmi belge varsa onu, yoksa filigranlı taslağı verir. Böylece onay bekleyen veya reddedilen bir indirim müşteriye resmi belge olarak gönderilemez.
 - Teklifler silinmez (silme endpoint'i yoktur).
 - Satış iptal edilse de teklif `converted` kalır; aynı tekliften yeni satış açılamaz ([§6](#6-satış-iptali)).
 - `pending_approval` ve `approved` durumundaki teklifte içerik değişikliği istenirse → 409 `resource_not_editable` (yalnızca revizyon).
@@ -162,7 +163,7 @@ Gereksinim: FR-26…FR-28, BR-03…BR-05 · Karar: [ADR-0022](../adr/0022-gorev-
 | Durum geçişleri | `open → done` (atanan kişi veya kapsam içi yönetici/admin), `open → cancelled` (oluşturan, yönetici, admin). `done`/`cancelled` son durumdur. Görevler silinmez. |
 | Otomatik arama görevi | `LeadAssigned` işlendiğinde crm-consumer atanan temsilciye `type=call`, `priority=high`, başlık "İlk arama: {firma veya kişi}", `source=lead_assigned`, `source_message_id=message_id` görevi açar. `due_at` = atanma anından sonraki ilk iş gününün 18:00'i (Europe/Istanbul; Pazartesi–Cuma, resmi tatiller hariç tutulmaz). |
 | Tekrar/eski event | Lead'in sahibi artık event'teki temsilci değilse görev açılmaz. Lead'de bu temsilciye ait açık bir `source=lead_assigned` görevi zaten varsa (ör. devirle gelmiş) yeni görev açılmaz. `source_message_id UNIQUE` mükerrer görevi DB seviyesinde engeller. |
-| Devir | Lead veya müşteri yeniden atandığında, kayda bağlı **açık** görevler aynı transaction'da yeni temsilciye (ve yeni `team_id`'ye) aktarılır. `done`/`cancelled` görevler eski sahibinde kalır. Lead dönüştürüldüğünde açık görevlere `customer_id` de yazılır. |
+| Devir | Lead veya müşteri yeniden atandığında, kayda bağlı **açık** görevler aynı transaction'da yeni temsilciye (ve yeni `team_id`'ye) aktarılır. Aktarılan her görevde `overdue_notified_at` sıfırlanır; gecikmiş bir görev varsa yeni sahip en geç bir scheduler turunda (5 dk) `TaskOverdue` bildirimi alır. `source=lead_assigned` görevin `due_at`'i yeni atanma anına göre yeniden hesaplanır (sonraki ilk iş günü 18:00), çünkü yeni temsilcinin ilk aramayı yapmak için kendi süresi olmalıdır; manuel görevlerin `due_at`'i korunur. `done`/`cancelled` görevler eski sahibinde kalır. Lead dönüştürüldüğünde açık görevlere `customer_id` de yazılır. |
 | Gecikme | `status=open AND due_at < now()` görev gecikmiştir (`overdue=true` filtresi). Scheduler her 5 dakikada bu görevlerden `overdue_notified_at IS NULL` olanları işaretler ve görev başına **bir kez** `TaskOverdue` yazar. |
 | Son tarih değişimi | `due_at` ileri alınırsa `overdue_notified_at` sıfırlanır (yeni gecikmede tekrar hatırlatılır). |
 

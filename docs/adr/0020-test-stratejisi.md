@@ -1,6 +1,6 @@
 # ADR-0020: Test stratejisi
 
-- **Durum:** Önerildi (onay bekliyor)
+- **Durum:** Kabul edildi (2026-12-01)
 - **Tarih:** 2026-11-30
 - **İlgili:** AC-01…AC-09, NFR-33
 

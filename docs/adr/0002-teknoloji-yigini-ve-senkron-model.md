@@ -1,6 +1,6 @@
 # ADR-0002: Teknoloji yığını ve senkron çalışma modeli
 
-- **Durum:** Önerildi (onay bekliyor)
+- **Durum:** Kabul edildi (2026-12-01)
 - **Tarih:** 2026-11-30
 - **İlgili:** NFR-20…NFR-31
 

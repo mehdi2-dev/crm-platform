@@ -1,6 +1,6 @@
 # ADR-0010: Satış iptali kuralları
 
-- **Durum:** Önerildi (onay bekliyor)
+- **Durum:** Kabul edildi (2026-12-01)
 - **Tarih:** 2026-11-30
 - **İlgili:** FR-25, BR-17
 

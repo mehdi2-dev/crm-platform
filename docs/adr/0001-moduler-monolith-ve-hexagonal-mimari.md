@@ -1,6 +1,6 @@
 # ADR-0001: Modüler monolith ve hexagonal mimari
 
-- **Durum:** Önerildi (onay bekliyor)
+- **Durum:** Kabul edildi (2026-12-01)
 - **Tarih:** 2026-11-30
 - **İlgili:** NFR-01, NFR-02, NFR-03, NFR-10
 

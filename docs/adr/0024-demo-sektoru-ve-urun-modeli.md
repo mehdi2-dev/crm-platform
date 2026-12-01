@@ -1,6 +1,6 @@
 # ADR-0024: Demo sektörü ve sektörden bağımsız ürün modeli
 
-- **Durum:** Önerildi (onay bekliyor)
+- **Durum:** Kabul edildi (2026-12-01)
 - **Tarih:** 2026-11-30
 - **İlgili:** FR-13…FR-16, NFR-32
 

@@ -204,9 +204,9 @@ Tüm hatalar `application/problem+json` (RFC 9457):
 | GET | `/quotes/{id}/versions/{version_no}` | `quotes.read` | Versiyon detayı (değişmez) | 404 |
 | POST | `/quotes/{id}/versions/{version_no}/preview` | `quotes.read` | Anında PDF önizleme (senkron RabbitMQ RPC, en fazla 5 sn): `200 application/pdf`, ≤5 MB, "ÖNİZLEME" filigranlı, saklanmaz; gövde yok. Kalıcı PDF `/files/pdf/...`'ten indirilir ([ADR-0026](../adr/0026-teklif-pdf-onizleme-rpc.md)) | 404; 503 `pdf_preview_unavailable` |
 | POST | `/quotes/{id}/revisions` | `quotes.update` | Tam içerikle yeni versiyon (`draft`), öncekini `superseded` yapar, `QuoteRevised` | 409 `invalid_state_transition`; 422 |
-| POST | `/quotes/{id}/submit` | `quotes.submit` | → `approved` veya `pending_approval` (+`QuoteApprovalRequested`) | 409 `invalid_state_transition`, `quote_expired` |
-| POST | `/quotes/{id}/approve` | `quotes.approve` | Ekip yöneticisi/admin | 403 `self_approval_forbidden`; 404; 409 `invalid_state_transition`, `quote_expired` |
-| POST | `/quotes/{id}/reject` | `quotes.approve` | `{reason}` | 403; 404; 409; 422 `reason_required` |
+| POST | `/quotes/{id}/submit` | `quotes.submit` | → `approved` (+`QuoteDecided`, otomatik) veya `pending_approval` (+`QuoteApprovalRequested`) | 409 `invalid_state_transition`, `quote_expired` |
+| POST | `/quotes/{id}/approve` | `quotes.approve` | Ekip yöneticisi/admin; `QuoteDecided` (`approved`) | 403 `self_approval_forbidden`; 404; 409 `invalid_state_transition`, `quote_expired` |
+| POST | `/quotes/{id}/reject` | `quotes.approve` | `{reason}`; `QuoteDecided` (`rejected`) | 403; 404; 409; 422 `reason_required` |
 
 Teklif oluşturma/revizyon gövdesi:
 
@@ -312,7 +312,7 @@ Tümü `Authorization: Bearer` ister; JWT public key ile doğrulanır.
 | Notification | POST | `/api/v1/notifications/{id}/read` | Okundu → 204 | 404 (başkasının) |
 | Notification | POST | `/api/v1/notifications/read-all` | Tümü okundu → 204 | – |
 | Notification | WS | `/ws` | Protokol: [ADR-0016](../adr/0016-websocket-bildirimleri.md) | close 1008, 4401 |
-| PDF | GET | `/files/pdf/quotes/{quote_id}/versions/{version_no}` | Teklif PDF'i (`application/pdf`) | 404 `document_not_found` |
+| PDF | GET | `/files/pdf/quotes/{quote_id}/versions/{version_no}` | Teklif PDF'i (`application/pdf`): onaylı versiyonda resmi belge, değilse "TASLAK – ONAYLANMAMIŞTIR" filigranlı taslak; `X-Document-Variant: final\|draft` ([ADR-0028](../adr/0028-taslak-ve-resmi-teklif-pdf.md)) | 404 `document_not_found` |
 | PDF | GET | `/files/pdf/sales/{sale_id}` | Satış belgesi | 404 `document_not_found` |
 | Reporting | GET | `/files/reports/{request_id}` | Excel (`.xlsx`) | 404 `report_not_found` |
 

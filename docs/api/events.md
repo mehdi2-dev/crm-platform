@@ -56,6 +56,7 @@ Ortak alt nesneler:
 | `QuoteCreated` | `quote.created` | crm (quotes) | Teklif oluşturma (v1) | `pdf.quote-created`, `reporting.quote-created` | EV-02 |
 | `QuoteRevised` | `quote.revised` | crm (quotes) | Revizyon (yeni versiyon) | `pdf.quote-revised`, `reporting.quote-revised` | EV-03 |
 | `QuoteApprovalRequested` | `quote.approval_requested` | crm (quotes) | Submit, indirim > eşik | `notification.quote-approval-requested` | EV-04 |
+| `QuoteDecided` | `quote.decided.approved` / `quote.decided.rejected` | crm (quotes) | Onay, ret veya eşik altı otomatik onay | `notification.quote-decided`, `pdf.quote-approved` | **Belgeye ek** (EK-17) |
 | `SaleCompleted` | `sale.completed` | crm (sales) | Satış oluşturma | `notification.sale-completed`, `reporting.sale-completed`, `pdf.sale-completed` | EV-05 |
 | `SaleCancelled` | `sale.cancelled` | crm (sales) | Satış iptali | `reporting.sale-cancelled`, `notification.sale-cancelled` | **Belgeye ek** (EK-01) |
 | `ReportRequested` | `report.requested` | crm (reporting_requests) | Rapor talebi | `reporting.report-requested` | EV-06 |
@@ -294,6 +295,32 @@ Reporting, `SaleCompleted`'tan önce gelse bile satır açabilsin diye satış b
 }
 ```
 
+### 3.9 `QuoteDecided` v1 (belgeye ek)
+
+Onay sonucunu bildirir ve resmi PDF'i tetikler ([ADR-0027](../adr/0027-teklif-karar-eventi.md)). Routing key karara göre `quote.decided.approved` veya `quote.decided.rejected`; böylece PDF yalnızca onaylananları dinler.
+
+| Alan | Tip | Not |
+|---|---|---|
+| `quote_id`, `quote_number`, `version_no` | | |
+| `decision` | `approved` \| `rejected` | |
+| `auto_approved` | bool | Submit'te eşik altı otomatik onay; bildirim gönderilmez |
+| `reason` | string \| null | Yalnızca `rejected` (zorunlu) |
+| `owner` | `OwnerRef` | Bildirim alıcısı, PDF yetki snapshot'ı |
+| `decided_by` | `ActorRef` | Otomatik onayda submit eden kişi |
+| `decided_at` | datetime | |
+| `valid_until`, `currency`, `customer`, `lines`, `totals`, `notes` | | Yalnızca `approved`: `QuoteCreated` ile aynı içerik; PDF Service CRM'e sormadan resmi belgeyi üretir |
+
+```json
+{
+  "quote_id": "1c9e...", "quote_number": "TKF-2026-000124", "version_no": 1,
+  "decision": "rejected", "auto_approved": false,
+  "reason": "İndirim %18,5; en fazla %15 verilebilir.",
+  "owner": {"user_id": "a7b2...", "full_name": "Ayşe Yılmaz", "email": "ayse@firma.com", "team_id": "t1...", "team_name": "Kurumsal Projeler"},
+  "decided_by": {"user_id": "m1...", "full_name": "Can Demir"},
+  "decided_at": "2026-12-02T14:05:00Z"
+}
+```
+
 ## 4. RabbitMQ topolojisi
 
 **Exchange'ler** (hepsi durable):
@@ -322,14 +349,16 @@ Reporting, `SaleCompleted`'tan önce gelse bile satır açabilsin diye satış b
 | `crm.report-failed` | crm-consumer | `report.failed` | `report_requests` → failed | `UPDATE ... WHERE status='queued'` |
 | `notification.lead-assigned` | notification-worker | `lead.assigned` | Bildirim + e-posta | `notifications (source_message_id, recipient_user_id)` |
 | `notification.quote-approval-requested` | notification-worker | `quote.approval_requested` | Onaylayıcılara bildirim + e-posta | aynı |
+| `notification.quote-decided` | notification-worker | `quote.decided.*` | Teklif sahibine onay/ret bildirimi + e-posta (`auto_approved=true` ise atlanır) | aynı |
 | `notification.sale-completed` | notification-worker | `sale.completed` | Sahip + yönetici bildirimi | aynı |
 | `notification.sale-cancelled` | notification-worker | `sale.cancelled` | Sahip + yönetici bildirimi | aynı |
 | `notification.report-completed` | notification-worker | `report.completed` | Talep edene bildirim + e-posta | aynı |
 | `notification.report-failed` | notification-worker | `report.failed` | Talep edene bildirim | aynı |
 | `notification.task-overdue` | notification-worker | `task.overdue` | Atanan kişiye bildirim + e-posta | aynı |
-| `pdf.quote-created` | pdf-worker | `quote.created` | Teklif PDF'i | `documents (document_type, entity_id, version_no)` |
-| `pdf.quote-revised` | pdf-worker | `quote.revised` | Yeni versiyon PDF'i | aynı |
-| `pdf.sale-completed` | pdf-worker | `sale.completed` | Satış belgesi | aynı (`version_no=1`) |
+| `pdf.quote-created` | pdf-worker | `quote.created` | Taslak teklif PDF'i (filigranlı) | `documents (document_type, entity_id, version_no, variant)` |
+| `pdf.quote-revised` | pdf-worker | `quote.revised` | Yeni versiyonun taslak PDF'i | aynı |
+| `pdf.quote-approved` | pdf-worker | `quote.decided.approved` | Resmi teklif PDF'i (filigransız, `variant=final`) | aynı |
+| `pdf.sale-completed` | pdf-worker | `sale.completed` | Satış belgesi | aynı (`version_no=1`, `variant=final`) |
 | `reporting.quote-created` | reporting-consumer | `quote.created` | `quote_facts` upsert | `quote_facts.quote_id` PK + monoton upsert |
 | `reporting.quote-revised` | reporting-consumer | `quote.revised` | `quote_facts` upsert | aynı |
 | `reporting.sale-completed` | reporting-consumer | `sale.completed` | `sales_facts`, `sale_line_facts`, `quote_facts.converted_at` | `sales_facts.sale_id` PK |
@@ -344,6 +373,7 @@ Topoloji tek bir tanımdan (`crm_messaging.topology`) idempotent olarak declare 
 |---|---|:-:|:-:|
 | `LeadAssigned` | `assigned_to` | ✓ | ✓ |
 | `QuoteApprovalRequested` | `approvers` | ✓ | ✓ |
+| `QuoteDecided` | `owner` (aktör hariç; otomatik onayda gönderilmez) | ✓ | ✓ |
 | `SaleCompleted` | `owner`, `team_manager` (aktör hariç) | ✓ | – |
 | `SaleCancelled` | `owner`, `team_manager` (aktör hariç) | ✓ | – |
 | `ReportCompleted` | `requested_by` | ✓ | ✓ |
@@ -396,7 +426,7 @@ DLQ'ya yazılan mesaj orijinal gövde ve özellikleri korur, ek header'lar: `x-o
 2. İşin DB yazımları ve `processed_messages` kaydı **aynı transaction'da** commit edilir; ack commit'ten sonra. Commit öncesi çökme → hiçbir şey yazılmamıştır, yeniden teslimde baştan işlenir. Commit sonrası ack öncesi çökme → yeniden teslimde 1. adım yakalar.
 3. Aynı mesaj iki consumer instance'ına eşzamanlı giderse ikinci `INSERT` birinci commit edilene kadar PK kilidinde bekler, sonra çakışır → ack.
 4. **Doğal anahtarlar ikinci savunmadır** (ör. `processed_messages` temizlendikten sonra gelen çok geç bir tekrar veya aynı iş için farklı `message_id`): `tasks.source_message_id`, `notifications (source_message_id, recipient_user_id)`, `email_deliveries (source_message_id, recipient_email)`, `documents (document_type, entity_id, version_no)`, `report_jobs.request_id`, projeksiyonlarda PK + `ON CONFLICT`.
-5. DB dışı yan etkiler deterministik ve tekrarlanabilir olmalı: PDF dosya yolu `{document_type}/{entity_id}/v{version_no}.pdf` (geçici dosyaya yazılıp atomik `rename`); WebSocket push commit sonrası en iyi çabayla; e-posta servis içi outbox ile.
+5. DB dışı yan etkiler deterministik ve tekrarlanabilir olmalı: PDF dosya yolu `{document_type}/{entity_id}/v{version_no}-{variant}.pdf` (geçici dosyaya yazılıp atomik `rename`); WebSocket push commit sonrası en iyi çabayla; e-posta servis içi outbox ile.
 6. `processed_messages` kayıtları 30 gün saklanır (scheduler/worker temizliği); bu süre outbox'ın 7 günlük saklamasından ve pratik yeniden teslim penceresinden uzundur.
 
 ## 7. Sıralama ve sürümleme

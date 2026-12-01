@@ -1,6 +1,6 @@
 # ADR-0021: Zaman dilimi ve para temsili
 
-- **Durum:** Önerildi (onay bekliyor)
+- **Durum:** Kabul edildi (2026-12-01)
 - **Tarih:** 2026-11-30
 - **İlgili:** FR-17…FR-19, BR-13
 

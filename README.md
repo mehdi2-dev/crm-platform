@@ -2,7 +2,7 @@
 
 Potansiyel müşteriden satışa kadar tüm süreci yöneten web tabanlı CRM uygulaması. Ana uygulama **modüler monolith + hexagonal mimari** ile, yardımcı işler (bildirim, PDF, raporlama) **RabbitMQ** üzerinden haberleşen bağımsız servislerle geliştirilir.
 
-> Durum: Analiz aşaması. Mimari tasarım onaylanmadan geliştirmeye başlanmayacak.
+> Durum: Mimari tasarım 1 Aralık 2026'da onaylandı. Geliştirme modül modül ilerliyor: önce mimari iskelet ve altyapı, sonra kimlik/giriş, ardından iş modülleri.
 
 ## Modüller
 
@@ -49,8 +49,9 @@ docs/
 | Event | Tetiklediği iş |
 |---|---|
 | `LeadAssigned` | Arama görevi ve bildirim |
-| `QuoteCreated` / `QuoteRevised` | PDF üretimi |
+| `QuoteCreated` / `QuoteRevised` | Taslak (filigranlı) PDF üretimi |
 | `QuoteApprovalRequested` | Yöneticiye bildirim |
+| `QuoteDecided` | Temsilciye onay/ret bildirimi, onaylıysa resmi PDF |
 | `SaleCompleted` | Bildirim ve raporlama |
 | `ReportRequested` | Arka planda Excel raporu |
 | `TaskOverdue` | Gecikme bildirimi |

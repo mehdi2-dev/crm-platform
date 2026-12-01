@@ -31,7 +31,7 @@
 | FR-19 | Teklif geçerlilik süresi | `quote_versions.valid_until`, süre dolumu job'u |
 | FR-20 | Teklif yönetici onayı | `pending_approval` durumu, `POST /quotes/{id}/approve` |
 | FR-21 | Teklif revizyonu | Değişmez `quote_versions` ([ADR-0007](../adr/0007-teklif-versiyonlama-ve-snapshot.md)) |
-| FR-22 | Teklif PDF çıktısı | PDF Service, `QuoteCreated`/`QuoteRevised`; anında önizleme RPC (EK-15) |
+| FR-22 | Teklif PDF çıktısı | PDF Service: `QuoteCreated`/`QuoteRevised` ile filigranlı taslak, `QuoteDecided` (`approved`) ile resmi PDF (EK-18); anında önizleme RPC (EK-15) |
 | FR-23 | Onaylı tekliften satış oluşturma | `POST /sales` |
 | FR-24 | Satışta stok kontrolü | `SELECT ... FOR UPDATE` ([ADR-0009](../adr/0009-es-zamanli-satis-ve-stok.md)) |
 | FR-25 | Satış iptali | `POST /sales/{id}/cancel` ([ADR-0010](../adr/0010-satis-iptali.md)) |
@@ -81,6 +81,7 @@
 | EV-05 | `SaleCompleted` | Bildirim ve raporlama | Notification, Reporting, PDF |
 | EV-06 | `ReportRequested` | Arka planda Excel raporu | Reporting |
 | EV-07 | `TaskOverdue` | Gecikme bildirimi | Notification |
+| EK-17 | `QuoteDecided` (belgeye ek) | Onay/ret sonucunun teklif sahibine bildirimi, resmi PDF | Notification, PDF |
 
 Ayrıntılı sözleşmeler: [events.md](../api/events.md).
 
@@ -158,6 +159,8 @@ Ayrıntılı sözleşmeler: [events.md](../api/events.md).
 | EK-14 | DLQ listeleme/yeniden kuyruğa alma CLI'ı | AC-07'deki "incelenebilmeli" maddesinin operasyonel karşılığı. |
 | EK-15 | Teklif PDF önizleme (`POST /quotes/{id}/versions/{version_no}/preview`, RabbitMQ RPC) | Kalıcı PDF kuyrukta beklerken kullanıcı belgeyi anında görebilsin; servis kapalıyken 503, ana işlemler etkilenmez ([ADR-0026](../adr/0026-teklif-pdf-onizleme-rpc.md)). |
 | EK-16 | Sistem durumu (`GET /admin/system-status`) | Admin servislerin ve kuyruk/DLQ sayılarının durumunu tek yerden görsün; NFR-08'in "API" yolunun somut örneği ([ADR-0025](../adr/0025-servisler-arasi-iletisim-stili.md)). |
+| EK-17 | `QuoteDecided` event'i (onay/ret sonucu) | Temsilci teklifinin onaylandığını/reddedildiğini listeye bakmadan öğrensin; resmi PDF'i tetikler ([ADR-0027](../adr/0027-teklif-karar-eventi.md)). |
+| EK-18 | Taslak ve resmi teklif PDF'i | Onaysız indirimin resmi belge olarak müşteriye gitmesini engeller ([ADR-0028](../adr/0028-taslak-ve-resmi-teklif-pdf.md)). |
 
 ## 7. Aktörler
 
@@ -189,7 +192,7 @@ Kısaltma: **AA** ana akış, **AL** alternatif/hata akışı. Hata kodları [re
 
 ### UC-04 Lead atama ve yeniden atama (Yönetici, Admin)
 - **AA:** Yönetici lead'i ekibindeki temsilciye atar → aynı transaction'da: lead sahibi ve `team_id` güncellenir, lead'in açık görevleri yeni temsilciye aktarılır, `lead_assignments` ve audit kaydı yazılır, `LeadAssigned` outbox'a eklenir → crm-consumer 1 iş günü son tarihli "İlk arama" görevi açar, Notification temsilciye bildirim ve e-posta gönderir.
-- **AL1:** Hedef kullanıcı yöneticinin ekibinde değil → 422 `invalid_assignee`. **AL2:** Lead `unqualified`/`converted` → 409 `invalid_state_transition`. **AL3:** Lead'de zaten aktarılmış açık "ilk arama" görevi varsa yeni görev açılmaz. **AL4:** Event işlendiğinde lead başka birine atanmışsa görev açılmaz (eski event).
+- **AL1:** Hedef kullanıcı yöneticinin ekibinde değil → 422 `invalid_assignee`. **AL2:** Lead `unqualified`/`converted` → 409 `invalid_state_transition`. **AL3:** Lead'de zaten aktarılmış açık "ilk arama" görevi varsa yeni görev açılmaz. **AL4:** Event işlendiğinde lead başka birine atanmışsa görev açılmaz (eski event). **AL5:** Aktarılan görevlerin gecikme işareti sıfırlanır; ilk arama görevinin son tarihi yeni atanma anına göre yeniden hesaplanır. Gecikmiş manuel görev yeni sahibe bir kez bildirilir.
 
 ### UC-05 Lead durum güncelleme (Temsilci, Yönetici, Admin)
 - **AA:** `new → contacted → qualified` geçişleri yapılır; her geçiş `lead_status_history`'ye yazılır.
@@ -208,23 +211,23 @@ Kısaltma: **AA** ana akış, **AL** alternatif/hata akışı. Hata kodları [re
 - **AL1:** Kullanılmış ürün silinemez → 409, pasife alınır. **AL2:** Düzeltme stoğu negatife düşürür → 409 `insufficient_stock`. **AL3:** Hizmet ürününde stok girilirse → 422.
 
 ### UC-09 Teklif oluşturma (Temsilci, Yönetici, Admin)
-- **AA:** Kapsamdaki müşteri için kalemler (ürün, miktar, kalem indirimi), genel indirim ve `valid_until` girilir → ürün adı/fiyat/KDV snapshot'lanır, tutarlar hesaplanır → teklif v1 `draft` → `QuoteCreated` → PDF Service PDF üretir.
+- **AA:** Kapsamdaki müşteri için kalemler (ürün, miktar, kalem indirimi), genel indirim ve `valid_until` girilir → ürün adı/fiyat/KDV snapshot'lanır, tutarlar hesaplanır → teklif v1 `draft` → `QuoteCreated` → PDF Service "TASLAK" filigranlı PDF üretir.
 - **AL1:** Pasif ürün → 422 `product_inactive`. **AL2:** `valid_until` geçmiş tarih → 422.
 
 ### UC-10 Teklifi onaya gönderme (Temsilci, Yönetici, Admin)
-- **AA:** `draft` teklif gönderilir → efektif indirim eşik (%15) altında/eşitse `approved`.
+- **AA:** `draft` teklif gönderilir → efektif indirim eşik (%15) altında/eşitse `approved` → `QuoteDecided` (`auto_approved=true`) → PDF Service resmi (filigransız) PDF üretir.
 - **AL1:** Eşik aşıldı → `pending_approval` + `QuoteApprovalRequested` → yönetici bildirim alır. **AL2:** Süre dolmuş → 409 `quote_expired`.
 
 ### UC-11 Teklif onay/ret (Yönetici, Admin)
-- **AA:** Teklif sahibinin ekip yöneticisi teklifi onaylar → `approved`.
-- **AL1:** Ret gerekçeyle → `rejected`. **AL2:** Başka ekibin teklifi → 404. **AL3:** Yönetici kendi teklifini onaylayamaz → 403 `self_approval_forbidden` (admin onaylar). **AL4:** Süre dolmuş → 409.
+- **AA:** Teklif sahibinin ekip yöneticisi teklifi onaylar → `approved` → `QuoteDecided` → temsilciye bildirim + e-posta, PDF Service resmi PDF üretir.
+- **AL1:** Ret gerekçeyle → `rejected` → `QuoteDecided` → temsilciye gerekçeli bildirim + e-posta. **AL2:** Başka ekibin teklifi → 404. **AL3:** Yönetici kendi teklifini onaylayamaz → 403 `self_approval_forbidden` (admin onaylar). **AL4:** Süre dolmuş → 409.
 
 ### UC-12 Teklif revizyonu (Temsilci, Yönetici, Admin)
 - **AA:** `draft`, `approved` veya `rejected` teklif için yeni içerik gönderilir → önceki versiyon `superseded` olur ve değişmez → yeni versiyon `draft` → `QuoteRevised` → yeni PDF. Revizyon onay sürecini sıfırlar.
 - **AL1:** `pending_approval`, `converted`, `expired` → 409. **AL2:** Eski versiyonlar `GET /quotes/{id}/versions/{n}` ile okunur.
 
 ### UC-13 Teklif PDF indirme (Temsilci, Yönetici, Admin)
-- **AA:** Teklif detayındaki `pdf_url` ile `/files/pdf/...` istenir → PDF Service JWT'yi doğrular, belge snapshot'ındaki sahip/ekip ile yetkilendirir → dosya döner.
+- **AA:** Teklif detayındaki `pdf_url` ile `/files/pdf/...` istenir → PDF Service JWT'yi doğrular, belge snapshot'ındaki sahip/ekip ile yetkilendirir → versiyon onaylıysa resmi PDF, değilse her sayfasında "TASLAK – ONAYLANMAMIŞTIR" filigranı olan taslak döner (`X-Document-Variant: final|draft`).
 - **AL1:** PDF henüz üretilmedi (servis kapalı/kuyrukta) → 404 `document_not_found`; arayüz "hazırlanıyor" gösterir ve önizleme sunar (EK-15): `POST /quotes/{id}/versions/{n}/preview` → PDF anında döner; PDF servisi kapalıysa veya 5 sn'de yanıt yoksa 503 `pdf_preview_unavailable`. **AL2:** Kapsam dışı → 404.
 
 ### UC-14 Tekliften satış (Temsilci, Yönetici, Admin)

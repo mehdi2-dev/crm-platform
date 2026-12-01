@@ -1,6 +1,6 @@
 # ADR-0006: Lead durum makinesi ve mükerrer lead kuralı
 
-- **Durum:** Önerildi (onay bekliyor)
+- **Durum:** Kabul edildi (2026-12-01)
 - **Tarih:** 2026-11-30
 - **İlgili:** FR-05…FR-09, BR-06
 

@@ -2,11 +2,13 @@
 
 > Gereksinim belgesi bölüm 8: *"Geliştirmeye başlamadan önce mimari tasarım onaya sunulmalıdır."* Bu sayfa onaylayıcının ilk okuyacağı özettir; ayrıntılar bağlantılı dokümanlardadır. **İstenen:** aşağıdaki kararların, varsayımların ve §6'da varsayılan cevaplarıyla kararlaştırılan maddelerin onayı. Olası sorular ve kısa cevaplar: [§7](#7-olası-sorular-ve-kısa-cevaplar).
 
+> **Durum: Onaylandı (2026-12-01).** Onaylayıcı, geliştirmenin modül modül ilerlemesini istedi (önce mimari, sonra giriş/kimlik). Üç uç durum notu işlendi ve [ADR-0022](../adr/0022-gorev-kurallari.md), [ADR-0027](../adr/0027-teklif-karar-eventi.md), [ADR-0028](../adr/0028-taslak-ve-resmi-teklif-pdf.md) olarak kayda geçti (bkz. [§9](#9-onay-sonrası-değişiklikler)).
+
 ## 1. Kapsam
 
 **Kapsamda:** belgedeki tüm fonksiyonel gereksinimler (34 madde), iş kuralları (20), event'ler (7), teknik gereksinimler (35) ve kabul kriterleri (9). Her biri ID'lendirilmiş ve tasarım öğesine bağlanmıştır → [gereksinimler.md](../analiz/gereksinimler.md).
 
-**Belgeye ek** (gerekçeli, 16 madde → [gereksinimler §6](../analiz/gereksinimler.md#6-belgeye-ek-öğeler)): başlıcaları `SaleCancelled`, `ReportCompleted`/`ReportFailed` event'leri, nginx gateway, refresh token, stok hareket tablosu, ürün türü (fiziksel/hizmet), teklif PDF önizleme, sistem durumu ekranı.
+**Belgeye ek** (gerekçeli, 18 madde → [gereksinimler §6](../analiz/gereksinimler.md#6-belgeye-ek-öğeler)): başlıcaları `SaleCancelled`, `ReportCompleted`/`ReportFailed` event'leri, nginx gateway, refresh token, stok hareket tablosu, ürün türü (fiziksel/hizmet), teklif PDF önizleme, sistem durumu ekranı, `QuoteDecided` event'i, taslak/resmi teklif PDF'i.
 
 **Kapsam dışı:** çoklu para birimi, kısmi satış iadesi, resmi tatil takvimi, özel (yeni) rol tanımlama, SSO/2FA, mobil uygulama, çoklu dil, metrik/trace altyapısı (OpenTelemetry), yüksek erişilebilirlikli prod kurulumu, S3 depolama.
 
@@ -82,11 +84,13 @@ Diyagramlar: [C4 container](mimari.md#2-c4-container-diyagramı) · [Akışlar](
 | 19 | stdout JSON log → GELF → Graylog (ayrı profil); uçtan uca correlation ID (`headers.x-correlation-id`; AMQP `correlation_id` RPC'ye ayrılmış) | [0019](../adr/0019-gozlemlenebilirlik.md) |
 | 20 | Domain unit (DB'siz), integration gerçek PostgreSQL/RabbitMQ, kesinti ve IDOR testleri, api-test-platform koleksiyonları | [0020](../adr/0020-test-stratejisi.md) |
 | 21 | UTC saklama, Europe/Istanbul iş takvimi; TRY, `NUMERIC(14,2)`, `Decimal` | [0021](../adr/0021-zaman-ve-para.md) |
-| 22 | `LeadAssigned` → CRM consumer'ı ilk arama görevi; devir aynı transaction'da; gecikme bildirimi görev başına bir kez | [0022](../adr/0022-gorev-kurallari.md) |
+| 22 | `LeadAssigned` → CRM consumer'ı ilk arama görevi; devir aynı transaction'da (gecikme işareti sıfırlanır, ilk arama son tarihi yeniden hesaplanır); gecikme bildirimi görev başına bir kez | [0022](../adr/0022-gorev-kurallari.md) |
 | 23 | Redis: katalog/izin cache (commit sonrası invalidation), satış ön kilidi, giriş limiti, pub/sub; hepsi fail-open | [0023](../adr/0023-redis-kullanimi.md) |
 | 24 | Sektörden bağımsız model; ürün türü fiziksel/hizmet; demo: endüstriyel mutfak ekipmanları | [0024](../adr/0024-demo-sektoru-ve-urun-modeli.md) |
 | 25 | Varsayılan asenkron event; servisler arası senkron yalnızca dört koşulla (kullanıcı bekliyor, yanıt gerekli, yan etkisiz, kritik akış dışı), timeout/fallback zorunlu, zincir yasak; sistem durumu REST ucu | [0025](../adr/0025-servisler-arasi-iletisim-stili.md) |
 | 26 | Teklif PDF önizleme RabbitMQ RPC: direct reply-to, `mandatory` + auto-delete kuyrukla anında 503, 5 sn timeout, circuit breaker, outbox/DLQ yok | [0026](../adr/0026-teklif-pdf-onizleme-rpc.md) |
+| 27 | `QuoteDecided` (onay/ret/otomatik onay) → teklif sahibine bildirim + e-posta, onaylıysa resmi PDF | [0027](../adr/0027-teklif-karar-eventi.md) |
+| 28 | `QuoteCreated`/`QuoteRevised` → "TASLAK – ONAYLANMAMIŞTIR" filigranlı PDF; filigransız resmi PDF yalnızca onaylı versiyona | [0028](../adr/0028-taslak-ve-resmi-teklif-pdf.md) |
 
 ## 4. Kabul kriterleri nasıl karşılanıyor
 
@@ -166,3 +170,13 @@ Aşağıdaki sorular önerilen varsayılan cevaplarıyla karara bağlanmış ve 
 | [adr/](../adr/) | 26 mimari karar kaydı |
 
 **Onay sonrası:** geri bildirimler ilgili ADR'lere işlenir, ADR durumları "Kabul edildi" yapılır ve Faz 2 (ana CRM) başlar.
+
+## 9. Onay sonrası değişiklikler
+
+Onaylayıcının uç durum notları (2026-12-01):
+
+| Not | Sorun | Çözüm |
+|---|---|---|
+| Taslak teklifin PDF'i onaydan önce indirilebiliyor | `QuoteCreated` ile üretilen kalıcı PDF'te filigran yoktu; onay bekleyen %25 indirim müşteriye resmi belge gibi gönderilebiliyordu | Taslak PDF her sayfada "TASLAK – ONAYLANMAMIŞTIR" filigranı taşır; filigransız resmi PDF yalnızca onaylı versiyon için üretilir ([ADR-0028](../adr/0028-taslak-ve-resmi-teklif-pdf.md)) |
+| Onay/ret sonucu temsilciye bildirilmiyor | Sonuç için event yoktu | `QuoteDecided` event'i; teklif sahibine bildirim + e-posta, retle birlikte gerekçe ([ADR-0027](../adr/0027-teklif-karar-eventi.md)) |
+| Devredilen "İlk arama" görevi gecikmiş ve bildirimsiz gelebiliyor | Devirde `due_at` ve `overdue_notified_at` eski değerleriyle kalıyordu | Devirde `overdue_notified_at` sıfırlanır; ilk arama görevinin son tarihi yeni atanma anına göre yeniden hesaplanır ([ADR-0022](../adr/0022-gorev-kurallari.md)) |

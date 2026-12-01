@@ -1,6 +1,6 @@
 # ADR-0026: Teklif PDF önizleme için RabbitMQ RPC
 
-- **Durum:** Önerildi (onay bekliyor)
+- **Durum:** Kabul edildi (2026-12-01)
 - **Tarih:** 2026-11-30
 - **İlgili:** FR-22, EK-15, AC-06, [ADR-0025](0025-servisler-arasi-iletisim-stili.md)
 

@@ -1,6 +1,6 @@
 # ADR-0003: Veri sahipliği: servis başına veritabanı ve snapshot payload
 
-- **Durum:** Önerildi (onay bekliyor)
+- **Durum:** Kabul edildi (2026-12-01)
 - **Tarih:** 2026-11-30
 - **İlgili:** NFR-02, NFR-07, NFR-08, NFR-09, [ADR-0025](0025-servisler-arasi-iletisim-stili.md)
 

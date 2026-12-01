@@ -1,6 +1,6 @@
 # ADR-0012: RabbitMQ topolojisi, sınırlı retry ve DLQ
 
-- **Durum:** Önerildi (onay bekliyor)
+- **Durum:** Kabul edildi (2026-12-01)
 - **Tarih:** 2026-11-30
 - **İlgili:** NFR-12…NFR-16, AC-07
 

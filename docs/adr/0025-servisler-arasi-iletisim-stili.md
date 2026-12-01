@@ -1,6 +1,6 @@
 # ADR-0025: Servisler arası iletişim stili
 
-- **Durum:** Önerildi (onay bekliyor)
+- **Durum:** Kabul edildi (2026-12-01)
 - **Tarih:** 2026-11-30
 - **İlgili:** NFR-07, NFR-08, NFR-11, AC-06, EK-16
 

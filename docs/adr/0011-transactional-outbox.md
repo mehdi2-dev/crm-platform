@@ -1,6 +1,6 @@
 # ADR-0011: Transactional Outbox ve relay
 
-- **Durum:** Önerildi (onay bekliyor)
+- **Durum:** Kabul edildi (2026-12-01)
 - **Tarih:** 2026-11-30
 - **İlgili:** NFR-18, AC-04, AC-06
 

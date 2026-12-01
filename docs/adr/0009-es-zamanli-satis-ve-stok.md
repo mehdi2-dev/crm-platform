@@ -1,6 +1,6 @@
 # ADR-0009: Eş zamanlı satış ve stok tutarlılığı
 
-- **Durum:** Önerildi (onay bekliyor)
+- **Durum:** Kabul edildi (2026-12-01)
 - **Tarih:** 2026-11-30
 - **İlgili:** FR-23, FR-24, BR-13…BR-16, BR-18, AC-03
 

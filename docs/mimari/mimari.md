@@ -115,7 +115,7 @@ Not: Tüm servisler aynı PostgreSQL instance'ını kullanır ama **her biri yal
 | `leads` | Lead yaşam döngüsü, mükerrer kontrol, atama, dönüştürme | leads, lead_status_history, lead_assignments | `LeadAssigned` |
 | `customers` | Bireysel/kurumsal müşteri, iletişim kişileri, müşteri atama | customers, customer_contacts | – |
 | `catalog` | Kategori, ürün, fiyat, aktiflik, stok ve stok hareketleri | product_categories, products, stock_movements | – |
-| `quotes` | Teklif, versiyon, tutar hesabı, submit/onay/ret/revizyon, süre dolumu | quotes, quote_versions, quote_lines | `QuoteCreated`, `QuoteRevised`, `QuoteApprovalRequested` |
+| `quotes` | Teklif, versiyon, tutar hesabı, submit/onay/ret/revizyon, süre dolumu | quotes, quote_versions, quote_lines | `QuoteCreated`, `QuoteRevised`, `QuoteApprovalRequested`, `QuoteDecided` |
 | `sales` | Tekliften satış, iptal | sales, sale_lines | `SaleCompleted`, `SaleCancelled` |
 | `tasks` | Görev, görüşme (interaction), not, otomatik arama görevi, gecikme | tasks, interactions, notes | `TaskOverdue` |
 | `audit` | Denetim kaydı yazma (port) ve listeleme | audit_logs | – |
@@ -687,8 +687,9 @@ Servisler arası senkron çağrı yalnızca S4 ve S5'tir: ikisi de CRM'den çık
 | Event | Üretici → tüketiciler | Amaç |
 |---|---|---|
 | `LeadAssigned` | crm → `crm-consumer`, `notification-worker` | İlk arama görevi, bildirim + e-posta |
-| `QuoteCreated`, `QuoteRevised` | crm → `pdf-worker`, `reporting-consumer` | Kalıcı teklif PDF'i, `quote_facts` |
+| `QuoteCreated`, `QuoteRevised` | crm → `pdf-worker`, `reporting-consumer` | Filigranlı taslak PDF, `quote_facts` |
 | `QuoteApprovalRequested` | crm → `notification-worker` | Onaylayıcı bildirimi |
+| `QuoteDecided` | crm → `notification-worker`, `pdf-worker` | Teklif sahibine onay/ret bildirimi, onaylıysa resmi PDF |
 | `SaleCompleted` | crm → `notification-worker`, `reporting-consumer`, `pdf-worker` | Bildirim, projeksiyon, satış belgesi |
 | `SaleCancelled` | crm → `reporting-consumer`, `notification-worker` | Projeksiyon, bildirim |
 | `ReportRequested` | crm → `reporting-consumer` | Rapor işi |

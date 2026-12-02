@@ -138,3 +138,17 @@ def customer_snapshot(session: Session, customer_id: uuid.UUID, actor: Actor | N
         "tax_number": customer.tax_number, "email": customer.email, "phone": customer.phone,
         "address": customer.address, "city": customer.city,
     }  # fmt: skip
+
+
+def customer_record(session: Session, customer_id: uuid.UUID, scope=None) -> RecordMatch | None:
+    from crm.modules.customers.adapters.outbound.sql import scope_filter
+
+    query = select(customers).where(customers.c.id == customer_id, customers.c.deleted_at.is_(None))
+    if scope is not None:
+        query = scope_filter(query, scope)
+    row = session.execute(query).mappings().first()
+    if row is None:
+        return None
+    return RecordMatch(
+        "", "customer", row["id"], row["display_name"], row["owner_id"], row["team_id"]
+    )

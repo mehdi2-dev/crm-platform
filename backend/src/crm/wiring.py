@@ -7,6 +7,7 @@ Her adaptör çağıranın session'ını kullanır, böylece iş tek transaction
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 from typing import Self
 
 from sqlalchemy.orm import Session
@@ -21,6 +22,10 @@ from crm.modules.leads.adapters.outbound.sql import SqlLeadRepository
 from crm.modules.quotes import facade as quotes_facade
 from crm.modules.quotes.adapters.outbound.sql import SqlQuoteRepository
 from crm.modules.sales.adapters.outbound.sql import SqlSaleRepository
+from crm.modules.tasks import facade as tasks_facade
+from crm.modules.tasks.adapters.outbound.sql import SqlTaskRepository
+from crm.modules.tasks.application.ports import RelatedRecord
+from crm.platform.outbox import OutboxEventPublisher
 from crm.platform.uow import SqlAlchemyUnitOfWork
 from crm.shared.application.ports import UnitOfWork
 from crm.shared.domain.access import Actor
@@ -69,14 +74,27 @@ class SqlDuplicateLookup:
         return result
 
 
-class NoopOpenWork:
-    """tasks modülü gelene kadar: aktarılacak görev yok."""
+def _utcnow() -> datetime:
+    return datetime.now(UTC)
 
-    def transfer(self, **_: object) -> int:
-        return 0
 
-    def relink_to_customer(self, lead_id: uuid.UUID, customer_id: uuid.UUID) -> None:
-        return None
+class SqlRecordLookup:
+    """Görev ve aktivitelerin bağlı olduğu lead/müşteri (leads ve customers facade'ları)."""
+
+    def __init__(self, session: Session) -> None:
+        self._s = session
+
+    def find(
+        self, entity_type: str, entity_id: uuid.UUID, actor: Actor | None
+    ) -> RelatedRecord | None:
+        scope = actor.scope if actor else None
+        finder = (
+            leads_facade.lead_record if entity_type == "lead" else customers_facade.customer_record
+        )
+        row = finder(self._s, entity_id, scope)
+        if row is None:
+            return None
+        return RelatedRecord(entity_type, row.id, row.owner_id, row.team_id, row.display_name)
 
 
 class CustomerUsage:
@@ -113,7 +131,7 @@ class SqlLeadsUnitOfWork(SqlAlchemyUnitOfWork):
         self.duplicates = SqlDuplicateLookup(s)
         self.users = SqlUserDirectory(s)
         self.customers = customers_facade.CustomerCreator(s, self)
-        self.tasks = NoopOpenWork()
+        self.tasks = tasks_facade.OpenTaskTransfer(s, _utcnow)
         return self
 
 
@@ -125,7 +143,7 @@ class SqlCustomersUnitOfWork(SqlAlchemyUnitOfWork):
         self.duplicates = SqlDuplicateLookup(s)
         self.users = SqlUserDirectory(s)
         self.usage = CustomerUsage(s)
-        self.tasks = NoopOpenWork()
+        self.tasks = tasks_facade.OpenTaskTransfer(s, _utcnow)
         return self
 
 
@@ -161,9 +179,29 @@ class SqlSalesUnitOfWork(SqlAlchemyUnitOfWork):
         return self
 
 
+class SqlTasksUnitOfWork(SqlAlchemyUnitOfWork):
+    def __enter__(self) -> Self:
+        super().__enter__()
+        s = self.session
+        self.tasks = SqlTaskRepository(s)
+        self.records = SqlRecordLookup(s)
+        self.users = SqlUserDirectory(s)
+        return self
+
+
+class SessionTasksView:
+    """Consumer'ın verdiği session üzerinde tasks use case görünümü (idempotency transaction'ı)."""
+
+    def __init__(self, session: Session) -> None:
+        self.tasks = SqlTaskRepository(session)
+        self.records = SqlRecordLookup(session)
+        self.users = SqlUserDirectory(session)
+        self.events = OutboxEventPublisher(session)
+
+
 class OwnedRecordsTeamMover:
     """Kullanıcının ekibi değişince açık kayıtlarının `team_id`'si aynı transaction'da taşınır
-    (EK-12): açık lead'ler, müşteriler ve açık teklifler. Görevler tasks modülüyle eklenecek."""
+    (EK-12): açık lead'ler, müşteriler, açık teklifler ve açık görevler."""
 
     def move(self, uow: UnitOfWork, user_id: uuid.UUID, new_team_id: uuid.UUID | None) -> None:
         session = uow.session  # type: ignore[attr-defined]
@@ -171,3 +209,4 @@ class OwnedRecordsTeamMover:
         leads_facade.move_open_leads(session, user_id, new_team_id)
         customers_facade.move_customers(session, user_id, new_team_id)
         quotes_facade.move_open_quotes(session, user_id, new_team_id)
+        tasks_facade.move_open_tasks(session, user_id, new_team_id)

@@ -7,4 +7,5 @@ import crm.modules.identity.adapters.outbound.models  # noqa: F401
 import crm.modules.leads.adapters.outbound.models  # noqa: F401
 import crm.modules.quotes.adapters.outbound.models  # noqa: F401
 import crm.modules.sales.adapters.outbound.models  # noqa: F401
+import crm.modules.tasks.adapters.outbound.models  # noqa: F401
 import crm.platform.messaging_tables  # noqa: F401

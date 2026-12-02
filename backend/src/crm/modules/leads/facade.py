@@ -75,3 +75,17 @@ def move_open_leads(session: Session, owner_id: uuid.UUID, team_id: uuid.UUID | 
         .values(team_id=team_id)
     )
     return result.rowcount
+
+
+def lead_record(session: Session, lead_id: uuid.UUID, scope=None) -> RecordMatch | None:
+    """Görevler ve aktiviteler için lead özeti; `scope` verilirse kapsam dışı kayıt None."""
+    from crm.modules.leads.adapters.outbound.sql import scope_filter
+
+    query = select(leads).where(leads.c.id == lead_id, leads.c.deleted_at.is_(None))
+    if scope is not None:
+        query = scope_filter(query, scope)
+    row = session.execute(query).mappings().first()
+    if row is None:
+        return None
+    name = row["company_name"] or row["contact_name"]
+    return RecordMatch("", "lead", row["id"], name, row["owner_id"], row["team_id"])

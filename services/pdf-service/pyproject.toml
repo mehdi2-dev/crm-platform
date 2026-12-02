@@ -1,0 +1,54 @@
+[project]
+name = "pdf-service"
+version = "0.1.0"
+description = "PDF servisi: taslak/resmi teklif ve satış belgeleri, önizleme RPC'si, yetkili indirme"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "crm-common",
+    "crm-messaging",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "sqlalchemy>=2.0",
+    "psycopg[binary]>=3.2",
+    "alembic>=1.14",
+    "pydantic-settings>=2.6",
+    "pyjwt[crypto]>=2.10",
+    "weasyprint>=63",
+    "jinja2>=3.1",
+]
+
+[tool.uv.sources]
+crm-common = { workspace = true }
+crm-messaging = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pdf_service"]
+
+[tool.importlinter]
+root_packages = ["pdf_service"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Katmanlar: adapters -> application -> domain"
+type = "layers"
+layers = ["pdf_service.adapters", "pdf_service.application", "pdf_service.domain"]
+
+[[tool.importlinter.contracts]]
+name = "Domain ve application framework/altyapı bilmez"
+type = "forbidden"
+source_modules = ["pdf_service.domain", "pdf_service.application"]
+forbidden_modules = [
+    "fastapi", "starlette", "sqlalchemy", "psycopg", "pydantic", "pydantic_settings", "pika",
+    "jwt", "weasyprint", "jinja2", "crm_messaging", "crm_common", "pdf_service.entrypoints",
+    "pdf_service.config",
+]
+
+[[tool.importlinter.contracts]]
+name = "Çıkan adaptörler giren adaptörleri bilmez"
+type = "forbidden"
+source_modules = ["pdf_service.adapters.outbound"]
+forbidden_modules = ["pdf_service.adapters.inbound"]

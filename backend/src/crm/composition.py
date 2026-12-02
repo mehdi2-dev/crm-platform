@@ -22,6 +22,7 @@ from crm.modules.identity.adapters.outbound.uow import SqlIdentityUnitOfWork
 from crm.modules.identity.composition import IdentityUseCases, build_identity
 from crm.modules.identity.facade import make_actor_provider
 from crm.modules.leads.application import use_cases as leads_uc
+from crm.modules.quotes.adapters.outbound.rpc_preview import RabbitRpcPreviewRenderer
 from crm.modules.quotes.application.use_cases import Quotes
 from crm.modules.sales.application.use_cases import Sales
 from crm.modules.tasks.application.use_cases import (
@@ -54,6 +55,8 @@ from crm.wiring import (
 )
 from crm_common.jwt import TokenVerifier, load_public_keys
 from crm_messaging.idempotency import Handler
+from crm_messaging.rpc import RpcClient
+from crm_messaging.topology import PDF_RPC_EXCHANGE
 
 
 @dataclass
@@ -163,9 +166,16 @@ class Container:
         )
 
     @cached_property
+    def quote_previewer(self) -> RabbitRpcPreviewRenderer:
+        client = RpcClient(self.settings.amqp_url, PDF_RPC_EXCHANGE, "pdf.rpc.render-preview")
+        return RabbitRpcPreviewRenderer(client)
+
+    @cached_property
     def quotes(self) -> Quotes:
         return Quotes(
-            lambda: SqlQuotesUnitOfWork(self.session_factory, audit_logger_factory), self.clock
+            lambda: SqlQuotesUnitOfWork(self.session_factory, audit_logger_factory),
+            self.clock,
+            self.quote_previewer,
         )
 
     @cached_property

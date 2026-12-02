@@ -67,3 +67,10 @@ class QuotesUnitOfWork(UnitOfWork, Protocol):
     products: ProductCatalog
     settings: SettingsReader
     users: QuoteDirectory
+
+
+class QuotePreviewRenderer(Protocol):
+    """PDF Service'ten anında önizleme (senkron RPC, ADR-0026). Üretilemezse
+    `ServiceUnavailable("pdf_preview_unavailable")` fırlatır; kendisi beklemez, retry yapmaz."""
+
+    def render(self, request: dict[str, Any], correlation_id: str | None) -> bytes: ...

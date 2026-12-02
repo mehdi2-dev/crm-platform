@@ -223,3 +223,15 @@ def approve(quote_id: uuid.UUID, actor: CurrentActor, uc: UseCases):
 @router.post("/quotes/{quote_id}/reject", response_model=QuoteDetailOut)
 def reject(quote_id: uuid.UUID, body: RejectIn, actor: CurrentActor, uc: UseCases):
     return _detail(*uc.decide(actor, quote_id, False, body.reason), actor)
+
+
+@router.post("/quotes/{quote_id}/versions/{version_no}/preview")
+def preview(quote_id: uuid.UUID, version_no: int, actor: CurrentActor, uc: UseCases) -> Response:
+    """Anında PDF önizleme (senkron RabbitMQ RPC, en fazla 5 sn; ADR-0026). Saklanmaz."""
+    from crm_common.context import get_correlation_id
+
+    content = uc.preview(actor, quote_id, version_no, get_correlation_id())
+    return Response(content, media_type="application/pdf", headers={
+        "Content-Disposition": f'inline; filename="onizleme-{quote_id}-v{version_no}.pdf"',
+        "Cache-Control": "no-store",
+    })  # fmt: skip

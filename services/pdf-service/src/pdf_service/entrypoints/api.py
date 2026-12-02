@@ -1,0 +1,30 @@
+"""pdf-api: `uvicorn pdf_service.entrypoints.api:app`"""
+
+from __future__ import annotations
+
+from fastapi import FastAPI
+
+from crm_common.health import database_check, health_router
+from crm_common.http import CorrelationIdMiddleware, install_error_handlers
+from crm_common.logging import configure_logging
+from pdf_service.adapters.inbound.http.api import router
+from pdf_service.composition import Container
+from pdf_service.config import Settings, get_settings
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    configure_logging("pdf-api", settings.log_level)
+    container = Container(settings)
+    app = FastAPI(
+        title="PDF Service", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None
+    )
+    app.state.container = container
+    app.add_middleware(CorrelationIdMiddleware)
+    install_error_handlers(app)
+    app.include_router(health_router({"database": database_check(container.engine)}))
+    app.include_router(router)
+    return app
+
+
+app = create_app()

@@ -1,6 +1,6 @@
 # Geliştirme ve demo ortamı (mimari.md §8). Kullanım:
 #   cp .env.example .env && docker compose up -d --build
-# Reporting servisi ve gateway ilgili modüllerle eklenecek.
+# Gateway ilgili modülle eklenecek.
 
 x-crm-app: &crm-app
   build:
@@ -65,6 +65,28 @@ x-pdf-app: &pdf-app
     - pdf_files:/data/pdf
   depends_on:
     pdf-migrate:
+      condition: service_completed_successfully
+    rabbitmq:
+      condition: service_healthy
+
+x-reporting-app: &reporting-app
+  build:
+    context: .
+    dockerfile: deploy/docker/python.Dockerfile
+    args: {PACKAGE: reporting-service, APP_DIR: services/reporting-service}
+  image: crm-platform/reporting:dev
+  restart: unless-stopped
+  environment: &reporting-env
+    REPORTING_DATABASE_URL: postgresql+psycopg://reporting_app:${REPORTING_APP_PASSWORD}@postgres:5432/reporting
+    REPORTING_AMQP_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/%2F
+    REPORTING_JWT_PUBLIC_KEYS: k1=/run/secrets/jwt_public.pem
+    REPORTING_FILES_DIR: /data/reports
+    REPORTING_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  volumes:
+    - ./secrets/jwt_public.pem:/run/secrets/jwt_public.pem:ro
+    - report_files:/data/reports
+  depends_on:
+    reporting-migrate:
       condition: service_completed_successfully
     rabbitmq:
       condition: service_healthy
@@ -201,6 +223,53 @@ services:
     command: ["python", "-m", "pdf_service.entrypoints.rpc"]
     healthcheck: *worker-health
 
+  # --- Reporting Service ---------------------------------------------------------
+  reporting-migrate:
+    <<: *reporting-app
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *reporting-env
+      REPORTING_MIGRATOR_DATABASE_URL: postgresql+psycopg://reporting_migrator:${REPORTING_MIGRATOR_PASSWORD}@postgres:5432/reporting
+    volumes: []
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  report-files-init:  # isimli volume root sahipli oluşur; uygulama kullanıcısına devredilir
+    image: busybox:1.37
+    restart: "no"
+    command: ["chown", "10001:10001", "/data/reports"]
+    volumes: ["report_files:/data/reports"]
+
+  reporting-api:
+    <<: *reporting-app
+    command: ["uvicorn", "reporting_service.entrypoints.api:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    ports: ["127.0.0.1:8003:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  reporting-consumer:
+    <<: *reporting-app
+    command: ["python", "-m", "reporting_service.entrypoints.consumer"]
+    healthcheck: *worker-health
+
+  reporting-worker:
+    <<: *reporting-app
+    command: ["python", "-m", "reporting_service.entrypoints.worker"]
+    healthcheck: *worker-health
+    depends_on:
+      reporting-migrate:
+        condition: service_completed_successfully
+      report-files-init:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+
   crm-migrate:
     <<: *crm-app
     restart: "no"
@@ -255,3 +324,4 @@ volumes:
   postgres_data:
   rabbitmq_data:
   pdf_files:
+  report_files:

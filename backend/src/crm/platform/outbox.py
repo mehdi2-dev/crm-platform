@@ -3,34 +3,14 @@
 from __future__ import annotations
 
 import uuid
-from dataclasses import asdict, is_dataclass
-from datetime import UTC, date, datetime
-from decimal import Decimal
-from typing import Any
 
 from sqlalchemy.orm import Session
 
 from crm.platform.messaging_tables import OutboxRecord
 from crm.shared.domain.events import DomainEvent
 from crm_common.context import get_correlation_id
+from crm_common.json import to_json
 from crm_messaging.topology import ROUTING_KEYS
-
-
-def to_json(value: Any) -> Any:
-    """Payload kuralları (events.md §1): para/oran string, zaman ISO 8601 UTC, tarih YYYY-MM-DD."""
-    if isinstance(value, dict):
-        return {str(k): to_json(v) for k, v in value.items()}
-    if isinstance(value, list | tuple | set | frozenset):
-        return [to_json(v) for v in value]
-    if is_dataclass(value) and not isinstance(value, type):
-        return to_json(asdict(value))
-    if isinstance(value, Decimal | uuid.UUID):
-        return str(value)
-    if isinstance(value, datetime):
-        return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
-    if isinstance(value, date):
-        return value.isoformat()
-    return value
 
 
 def routing_key_for(event: DomainEvent) -> str:

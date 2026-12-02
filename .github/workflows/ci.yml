@@ -26,8 +26,11 @@ jobs:
       - run: uv sync --frozen --all-packages
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - name: Hexagonal mimari kuralları
+      - name: Hexagonal mimari kuralları (CRM)
         working-directory: backend
+        run: uv run lint-imports
+      - name: Hexagonal mimari kuralları (Notification)
+        working-directory: services/notification-service
         run: uv run lint-imports
 
   unit:
@@ -40,7 +43,7 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           enable-cache: true
       - run: uv sync --frozen --all-packages
-      - run: uv run pytest libs backend/tests/unit
+      - run: uv run pytest libs backend/tests/unit services/notification-service/tests/unit
 
   integration:
     runs-on: ubuntu-latest
@@ -57,7 +60,7 @@ jobs:
         env:
           RABBITMQ_DEFAULT_USER: crm
           RABBITMQ_DEFAULT_PASS: rabbit-ci
-        ports: ["5672:5672"]
+        ports: ["5672:5672", "15672:15672"]
         options: >-
           --health-cmd "rabbitmq-diagnostics -q ping" --health-interval 10s --health-retries 12
       redis:
@@ -67,7 +70,7 @@ jobs:
           --health-cmd "redis-cli ping" --health-interval 5s --health-retries 20
     env:
       TEST_ADMIN_DATABASE_URL: postgresql+psycopg://postgres:postgres-ci@localhost:5432/postgres
-      TEST_AMQP_URL: amqp://crm:rabbit-ci@localhost:5672/%2F
+      TEST_AMQP_URL: amqp://crm:rabbit-ci@localhost:5672/crm_test
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -76,7 +79,7 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           enable-cache: true
       - run: uv sync --frozen --all-packages
-      - run: uv run pytest backend/tests/integration
+      - run: uv run pytest backend/tests/integration services/notification-service/tests/integration
 
   build:
     runs-on: ubuntu-latest
@@ -88,8 +91,23 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: backend/Dockerfile
+          file: deploy/docker/python.Dockerfile
+          build-args: |
+            PACKAGE=crm
+            APP_DIR=backend
           push: false
           tags: crm-platform/crm:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Notification imajı
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/python.Dockerfile
+          build-args: |
+            PACKAGE=notification-service
+            APP_DIR=services/notification-service
+          push: false
+          tags: crm-platform/notification:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max

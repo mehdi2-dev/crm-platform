@@ -7,7 +7,7 @@ requires-python = ">=3.12,<3.13"
 package = false
 
 [tool.uv.workspace]
-members = ["backend", "libs/*"]
+members = ["backend", "libs/*", "services/notification-service"]
 
 [dependency-groups]
 dev = [
@@ -20,13 +20,13 @@ dev = [
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-extend-exclude = ["backend/migrations/versions"]
+extend-exclude = ["backend/migrations/versions", "services/*/migrations/versions"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["crm", "crm_common", "crm_messaging"]
+known-first-party = ["crm", "crm_common", "crm_messaging", "notification_service"]
 
 [tool.pytest.ini_options]
 addopts = "-ra --strict-markers --import-mode=importlib"

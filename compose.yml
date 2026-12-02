@@ -1,11 +1,12 @@
 # Geliştirme ve demo ortamı (mimari.md §8). Kullanım:
 #   cp .env.example .env && docker compose up -d --build
-# Yardımcı servisler (notification, pdf, reporting) ve gateway ilgili modüllerle eklenecek.
+# PDF ve Reporting servisleri ile gateway ilgili modüllerle eklenecek.
 
 x-crm-app: &crm-app
   build:
     context: .
-    dockerfile: backend/Dockerfile
+    dockerfile: deploy/docker/python.Dockerfile
+    args: {PACKAGE: crm, APP_DIR: backend}
   image: crm-platform/crm:dev
   restart: unless-stopped
   environment: &crm-env
@@ -15,6 +16,30 @@ x-crm-app: &crm-app
     CRM_LOG_LEVEL: ${LOG_LEVEL:-INFO}
   depends_on: &crm-deps
     crm-migrate:
+      condition: service_completed_successfully
+    rabbitmq:
+      condition: service_healthy
+
+x-notification-app: &notification-app
+  build:
+    context: .
+    dockerfile: deploy/docker/python.Dockerfile
+    args: {PACKAGE: notification-service, APP_DIR: services/notification-service}
+  image: crm-platform/notification:dev
+  restart: unless-stopped
+  environment: &notification-env
+    NOTIFICATION_DATABASE_URL: postgresql+psycopg://notification_app:${NOTIFICATION_APP_PASSWORD}@postgres:5432/notification
+    NOTIFICATION_AMQP_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/%2F
+    NOTIFICATION_REDIS_URL: redis://redis:6379/0
+    NOTIFICATION_JWT_PUBLIC_KEYS: k1=/run/secrets/jwt_public.pem
+    NOTIFICATION_SMTP_HOST: mailpit
+    NOTIFICATION_SMTP_PORT: "1025"
+    NOTIFICATION_ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080}
+    NOTIFICATION_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  volumes:
+    - ./secrets/jwt_public.pem:/run/secrets/jwt_public.pem:ro
+  depends_on:
+    notification-migrate:
       condition: service_completed_successfully
     rabbitmq:
       condition: service_healthy
@@ -74,7 +99,35 @@ services:
 
   mailpit:
     image: axllent/mailpit:v1.27
-    ports: ["127.0.0.1:8025:8025"]
+    ports: ["127.0.0.1:8025:8025"]  # web arayüzü; SMTP yalnızca iç ağda (1025)
+
+  # --- Notification Service ------------------------------------------------------
+  notification-migrate:
+    <<: *notification-app
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *notification-env
+      NOTIFICATION_MIGRATOR_DATABASE_URL: postgresql+psycopg://notification_migrator:${NOTIFICATION_MIGRATOR_PASSWORD}@postgres:5432/notification
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  notification-api:
+    <<: *notification-app
+    command: ["uvicorn", "notification_service.entrypoints.api:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    ports: ["127.0.0.1:8001:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  notification-worker:
+    <<: *notification-app
+    command: ["python", "-m", "notification_service.entrypoints.worker"]
+    healthcheck: *worker-health
 
   crm-migrate:
     <<: *crm-app
@@ -89,6 +142,7 @@ services:
 
   crm-api:
     <<: *crm-app
+    command: ["uvicorn", "crm.entrypoints.api:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
     ports: ["127.0.0.1:8000:8000"]
     environment:
       <<: *crm-env

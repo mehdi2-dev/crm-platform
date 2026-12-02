@@ -18,6 +18,7 @@ COPY libs/crm_messaging/pyproject.toml libs/crm_messaging/pyproject.toml
 COPY backend/pyproject.toml backend/pyproject.toml
 COPY services/notification-service/pyproject.toml services/notification-service/pyproject.toml
 COPY services/pdf-service/pyproject.toml services/pdf-service/pyproject.toml
+COPY services/reporting-service/pyproject.toml services/reporting-service/pyproject.toml
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --package ${PACKAGE} --no-install-workspace
 

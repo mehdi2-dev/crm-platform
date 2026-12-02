@@ -24,6 +24,8 @@ from crm.modules.identity.facade import make_actor_provider
 from crm.modules.leads.application import use_cases as leads_uc
 from crm.modules.quotes.adapters.outbound.rpc_preview import RabbitRpcPreviewRenderer
 from crm.modules.quotes.application.use_cases import Quotes
+from crm.modules.reporting_requests.adapters.outbound.sql import SqlReportRequestRepository
+from crm.modules.reporting_requests.application.use_cases import Reports, apply_report_result
 from crm.modules.sales.application.use_cases import Sales
 from crm.modules.tasks.application.use_cases import (
     Activities,
@@ -50,6 +52,7 @@ from crm.wiring import (
     SqlCustomersUnitOfWork,
     SqlLeadsUnitOfWork,
     SqlQuotesUnitOfWork,
+    SqlReportsUnitOfWork,
     SqlSalesUnitOfWork,
     SqlTasksUnitOfWork,
 )
@@ -205,17 +208,33 @@ class Container:
             uow.commit()
             return count
 
+    # --- rapor talepleri ------------------------------------------------------------
+    @cached_property
+    def reports(self) -> Reports:
+        return Reports(
+            lambda: SqlReportsUnitOfWork(self.session_factory, audit_logger_factory), self.clock
+        )
+
     def list_audit_logs(self, actor: Actor, filters: AuditFilters, page: PageRequest):
         with self.session_factory() as session:
             return ListAuditLogs(SqlAuditReader(session))(actor, filters, page)
 
     def consumer_handlers(self) -> dict[str, Handler]:
         """`crm-consumer` kuyruk adı → handler. Handler, idempotency kaydıyla aynı session'da
-        çalışır (ADR-0013). `crm.report-*` reporting_requests modülüyle eklenecek."""
+        çalışır (ADR-0013)."""
 
         def first_call(envelope, session) -> None:
             create_first_call_task(
                 SessionTasksView(session), envelope.payload, envelope.message_id, self.clock.now()
             )
 
-        return {"crm.lead-assigned": first_call}
+        def report_result(envelope, session) -> None:
+            apply_report_result(
+                SqlReportRequestRepository(session), envelope.event_type, envelope.payload
+            )
+
+        return {
+            "crm.lead-assigned": first_call,
+            "crm.report-completed": report_result,
+            "crm.report-failed": report_result,
+        }

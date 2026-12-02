@@ -81,7 +81,7 @@ curl localhost:8000/health/ready    # API: http://localhost:8000/api/docs
 
 Demo kullanıcıları (parola `.env`'deki `SEED_PASSWORD`): `admin@demo.crm.local`; yöneticiler `can.demir@…`, `elif.sahin@…`; temsilciler `ayse.yilmaz@…`, `mert.kaya@…`, `burak.ozturk@…`, `zeynep.arslan@…` (hepsi `@demo.crm.local`). Gerçek ortamda demo yerine `python -m crm.entrypoints.cli create-admin --email … --name …` kullanılır.
 
-RabbitMQ yönetim arayüzü: http://localhost:15672, e-posta kutusu (Mailpit): http://localhost:8025, Notification API: http://localhost:8001/api/v1/notifications/docs, PDF indirme: http://localhost:8002/files/pdf/… (gateway gelene kadar doğrudan).
+RabbitMQ yönetim arayüzü: http://localhost:15672, e-posta kutusu (Mailpit): http://localhost:8025, Notification API: http://localhost:8001/api/v1/notifications/docs, PDF indirme: http://localhost:8002/files/pdf/…, rapor indirme: http://localhost:8003/files/reports/… (gateway gelene kadar doğrudan).
 
 ```bash
 uv sync --all-packages                        # bağımlılıklar ve workspace paketleri (uv.lock)

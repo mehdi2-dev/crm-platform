@@ -35,6 +35,9 @@ jobs:
       - name: Hexagonal mimari kuralları (PDF)
         working-directory: services/pdf-service
         run: uv run lint-imports
+      - name: Hexagonal mimari kuralları (Reporting)
+        working-directory: services/reporting-service
+        run: uv run lint-imports
 
   unit:
     runs-on: ubuntu-latest
@@ -48,7 +51,7 @@ jobs:
       - name: WeasyPrint sistem kütüphaneleri
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core
       - run: uv sync --frozen --all-packages
-      - run: uv run pytest libs backend/tests/unit services/notification-service/tests/unit services/pdf-service/tests/unit
+      - run: uv run pytest libs backend/tests/unit services/notification-service/tests/unit services/pdf-service/tests/unit services/reporting-service/tests/unit
 
   integration:
     runs-on: ubuntu-latest
@@ -86,7 +89,7 @@ jobs:
       - name: WeasyPrint sistem kütüphaneleri
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core
       - run: uv sync --frozen --all-packages
-      - run: uv run pytest backend/tests/integration services/notification-service/tests/integration services/pdf-service/tests/integration
+      - run: uv run pytest backend/tests/integration services/notification-service/tests/integration services/pdf-service/tests/integration services/reporting-service/tests/integration
 
   build:
     runs-on: ubuntu-latest
@@ -129,5 +132,17 @@ jobs:
             SYSTEM_PACKAGES=libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core
           push: false
           tags: crm-platform/pdf:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Reporting imajı
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/python.Dockerfile
+          build-args: |
+            PACKAGE=reporting-service
+            APP_DIR=services/reporting-service
+          push: false
+          tags: crm-platform/reporting:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max

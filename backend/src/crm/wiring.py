@@ -21,6 +21,7 @@ from crm.modules.leads import facade as leads_facade
 from crm.modules.leads.adapters.outbound.sql import SqlLeadRepository
 from crm.modules.quotes import facade as quotes_facade
 from crm.modules.quotes.adapters.outbound.sql import SqlQuoteRepository
+from crm.modules.reporting_requests.adapters.outbound.sql import SqlReportRequestRepository
 from crm.modules.sales.adapters.outbound.sql import SqlSaleRepository
 from crm.modules.tasks import facade as tasks_facade
 from crm.modules.tasks.adapters.outbound.sql import SqlTaskRepository
@@ -186,6 +187,14 @@ class SqlTasksUnitOfWork(SqlAlchemyUnitOfWork):
         self.tasks = SqlTaskRepository(s)
         self.records = SqlRecordLookup(s)
         self.users = SqlUserDirectory(s)
+        return self
+
+
+class SqlReportsUnitOfWork(SqlAlchemyUnitOfWork):
+    def __enter__(self) -> Self:
+        super().__enter__()
+        self.reports = SqlReportRequestRepository(self.session)
+        self.users = SqlUserDirectory(self.session)
         return self
 
 

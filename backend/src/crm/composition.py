@@ -24,6 +24,12 @@ from crm.modules.identity.facade import make_actor_provider
 from crm.modules.leads.application import use_cases as leads_uc
 from crm.modules.quotes.application.use_cases import Quotes
 from crm.modules.sales.application.use_cases import Sales
+from crm.modules.tasks.application.use_cases import (
+    Activities,
+    Tasks,
+    create_first_call_task,
+    detect_overdue,
+)
 from crm.platform.clock import SystemClock
 from crm.platform.db import make_engine, make_session_factory
 from crm.platform.redis import (
@@ -38,11 +44,13 @@ from crm.shared.application.pagination import PageRequest
 from crm.shared.domain.access import Actor
 from crm.wiring import (
     OwnedRecordsTeamMover,
+    SessionTasksView,
     SqlCatalogUnitOfWork,
     SqlCustomersUnitOfWork,
     SqlLeadsUnitOfWork,
     SqlQuotesUnitOfWork,
     SqlSalesUnitOfWork,
+    SqlTasksUnitOfWork,
 )
 from crm_common.jwt import TokenVerifier, load_public_keys
 from crm_messaging.idempotency import Handler
@@ -168,11 +176,36 @@ class Container:
             RedisSaleLock(self.redis),
         )
 
+    # --- görevler ve aktiviteler ----------------------------------------------------
+    def tasks_unit_of_work(self) -> SqlTasksUnitOfWork:
+        return SqlTasksUnitOfWork(self.session_factory, audit_logger_factory)
+
+    @cached_property
+    def tasks(self) -> Tasks:
+        return Tasks(self.tasks_unit_of_work, self.clock)
+
+    @cached_property
+    def activities(self) -> Activities:
+        return Activities(self.tasks_unit_of_work, self.clock)
+
+    def detect_overdue_tasks(self) -> int:
+        """Scheduler: gecikmiş görevleri işaretler ve `TaskOverdue` yazar (tek transaction)."""
+        with self.tasks_unit_of_work() as uow:
+            count = detect_overdue(uow, self.clock.now())
+            uow.commit()
+            return count
+
     def list_audit_logs(self, actor: Actor, filters: AuditFilters, page: PageRequest):
         with self.session_factory() as session:
             return ListAuditLogs(SqlAuditReader(session))(actor, filters, page)
 
     def consumer_handlers(self) -> dict[str, Handler]:
-        """`crm-consumer` kuyruk adı → handler. Modüller geldikçe burada bağlanır
-        (`crm.lead-assigned` → tasks, `crm.report-*` → reporting_requests)."""
-        return {}
+        """`crm-consumer` kuyruk adı → handler. Handler, idempotency kaydıyla aynı session'da
+        çalışır (ADR-0013). `crm.report-*` reporting_requests modülüyle eklenecek."""
+
+        def first_call(envelope, session) -> None:
+            create_first_call_task(
+                SessionTasksView(session), envelope.payload, envelope.message_id, self.clock.now()
+            )
+
+        return {"crm.lead-assigned": first_call}

@@ -27,6 +27,7 @@ Job = Callable[[Connection], int]
 LOCK_CLEANUP_OUTBOX = 1001
 LOCK_CLEANUP_PROCESSED = 1002
 LOCK_EXPIRE_QUOTES = 1003
+LOCK_DETECT_OVERDUE = 1004
 
 
 def cleanup_outbox(conn: Connection) -> int:
@@ -69,6 +70,15 @@ def expire_quotes_job(container: Container) -> Job:
 
     def job(_: Connection) -> int:
         return container.quotes.expire_due()
+
+    return job
+
+
+def detect_overdue_job(container: Container) -> Job:
+    """Gecikmiş görev başına bir kez `TaskOverdue` (is-kurallari §7)."""
+
+    def job(_: Connection) -> int:
+        return container.detect_overdue_tasks()
 
     return job
 

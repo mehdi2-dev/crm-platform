@@ -13,6 +13,7 @@ from crm.modules.identity.adapters.inbound.http.router import router as identity
 from crm.modules.leads.adapters.inbound.http.router import router as leads_router
 from crm.modules.quotes.adapters.inbound.http.router import router as quotes_router
 from crm.modules.sales.adapters.inbound.http.router import router as sales_router
+from crm.modules.tasks.adapters.inbound.http.router import router as tasks_router
 from crm.platform.errors import install_domain_error_handler
 from crm_common.health import database_check, health_router
 from crm_common.http import CorrelationIdMiddleware, install_error_handlers
@@ -44,6 +45,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api.include_router(catalog_router)
     api.include_router(quotes_router)
     api.include_router(sales_router)
+    api.include_router(tasks_router)
     api.include_router(audit_router)
     # Diğer modül router'ları modüller geldikçe buraya eklenir (leads, customers, ...).
     app.include_router(api)

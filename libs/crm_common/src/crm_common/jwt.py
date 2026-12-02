@@ -6,6 +6,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 import jwt
@@ -27,6 +28,7 @@ class TokenClaims:
     role: str
     team_id: uuid.UUID | None
     jti: str
+    expires_at: datetime | None = None
 
 
 def load_public_keys(paths: str) -> dict[str, str]:
@@ -64,6 +66,7 @@ class TokenVerifier:
                 role=str(data["role"]),
                 team_id=uuid.UUID(team) if team else None,
                 jti=str(data["jti"]),
+                expires_at=datetime.fromtimestamp(int(data["exp"]), UTC),
             )
         except jwt.ExpiredSignatureError as exc:
             raise TokenError("token_expired") from exc

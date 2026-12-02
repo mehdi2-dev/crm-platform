@@ -81,14 +81,14 @@ curl localhost:8000/health/ready    # API: http://localhost:8000/api/docs
 
 Demo kullanıcıları (parola `.env`'deki `SEED_PASSWORD`): `admin@demo.crm.local`; yöneticiler `can.demir@…`, `elif.sahin@…`; temsilciler `ayse.yilmaz@…`, `mert.kaya@…`, `burak.ozturk@…`, `zeynep.arslan@…` (hepsi `@demo.crm.local`). Gerçek ortamda demo yerine `python -m crm.entrypoints.cli create-admin --email … --name …` kullanılır.
 
-RabbitMQ yönetim arayüzü: http://localhost:15672, e-posta kutusu (Mailpit): http://localhost:8025.
+RabbitMQ yönetim arayüzü: http://localhost:15672, e-posta kutusu (Mailpit): http://localhost:8025, Notification API: http://localhost:8001/api/v1/notifications/docs.
 
 ```bash
 uv sync --all-packages                        # bağımlılıklar ve workspace paketleri (uv.lock)
 uv run ruff check . && uv run ruff format --check .
-(cd backend && uv run lint-imports)           # hexagonal katman kuralları
-uv run pytest libs backend/tests/unit         # birim testler
-uv run pytest backend/tests/integration       # gerçek PostgreSQL + RabbitMQ (compose açıkken)
+(cd backend && uv run lint-imports)           # hexagonal katman kuralları (her servis kendi klasöründe)
+uv run pytest libs backend/tests/unit services/*/tests/unit          # birim testler
+uv run pytest backend/tests/integration services/*/tests/integration # gerçek PostgreSQL, RabbitMQ, Redis
 ```
 
 DLQ inceleme: `docker compose exec crm-consumer crm-dlq list <kuyruk>` (ayrıntı: [events.md §5.3](docs/api/events.md#53-dlq-inceleme-ve-yeniden-işleme-ac-07)).

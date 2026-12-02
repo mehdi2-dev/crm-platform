@@ -26,7 +26,9 @@ from crm_messaging.topology import QUEUES, declare_all
 ADMIN_URL = os.environ.get(
     "TEST_ADMIN_DATABASE_URL", "postgresql+psycopg://postgres:postgres-dev@localhost:5432/postgres"
 )
-AMQP_URL = os.environ.get("TEST_AMQP_URL", "amqp://crm:rabbit-dev@localhost:5672/%2F")
+# Testler ayrı bir vhost kullanır: compose'da çalışan consumer'lar test mesajlarını kapmasın.
+AMQP_URL = os.environ.get("TEST_AMQP_URL", "amqp://crm:rabbit-dev@localhost:5672/crm_test")
+RABBIT_API = os.environ.get("TEST_RABBITMQ_API", "http://localhost:15672/api")
 TEST_DB = "crm_test"
 BACKEND = Path(__file__).resolve().parents[2]
 ROOT = BACKEND.parent
@@ -72,8 +74,28 @@ def clean_tables(engine):
         conn.execute(text("TRUNCATE outbox, processed_messages, audit_logs, refresh_tokens"))
 
 
+def ensure_vhost(amqp_url: str) -> None:
+    """Test vhost'unu Management API ile oluşturur (varsa dokunmaz)."""
+    from urllib.parse import unquote, urlparse
+
+    import httpx
+
+    parsed = urlparse(amqp_url)
+    vhost = unquote(parsed.path.lstrip("/")) or "/"
+    if vhost == "/":
+        return
+    auth = (unquote(parsed.username or "guest"), unquote(parsed.password or "guest"))
+    with httpx.Client(base_url=RABBIT_API, auth=auth, timeout=10) as api:
+        api.put(f"/vhosts/{vhost}").raise_for_status()
+        api.put(
+            f"/permissions/{vhost}/{auth[0]}",
+            json={"configure": ".*", "write": ".*", "read": ".*"},
+        ).raise_for_status()
+
+
 @pytest.fixture(scope="session")
 def amqp_url() -> str:
+    ensure_vhost(AMQP_URL)
     connection = connect(AMQP_URL, name="pytest-setup")
     channel = connection.channel()
     declare_all(channel)

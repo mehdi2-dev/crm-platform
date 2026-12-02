@@ -50,3 +50,7 @@ class Conflict(DomainError):
 
 class ValidationFailed(DomainError):
     """Girdi iş kurallarına uymuyor (422)."""
+
+
+class ServiceUnavailable(DomainError):
+    """Bağımlı bir servis şu an yanıt veremiyor (503); ana işlemler etkilenmez."""

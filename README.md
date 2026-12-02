@@ -81,7 +81,7 @@ curl localhost:8000/health/ready    # API: http://localhost:8000/api/docs
 
 Demo kullanıcıları (parola `.env`'deki `SEED_PASSWORD`): `admin@demo.crm.local`; yöneticiler `can.demir@…`, `elif.sahin@…`; temsilciler `ayse.yilmaz@…`, `mert.kaya@…`, `burak.ozturk@…`, `zeynep.arslan@…` (hepsi `@demo.crm.local`). Gerçek ortamda demo yerine `python -m crm.entrypoints.cli create-admin --email … --name …` kullanılır.
 
-RabbitMQ yönetim arayüzü: http://localhost:15672, e-posta kutusu (Mailpit): http://localhost:8025, Notification API: http://localhost:8001/api/v1/notifications/docs.
+RabbitMQ yönetim arayüzü: http://localhost:15672, e-posta kutusu (Mailpit): http://localhost:8025, Notification API: http://localhost:8001/api/v1/notifications/docs, PDF indirme: http://localhost:8002/files/pdf/… (gateway gelene kadar doğrudan).
 
 ```bash
 uv sync --all-packages                        # bağımlılıklar ve workspace paketleri (uv.lock)
@@ -90,5 +90,7 @@ uv run ruff check . && uv run ruff format --check .
 uv run pytest libs backend/tests/unit services/*/tests/unit          # birim testler
 uv run pytest backend/tests/integration services/*/tests/integration # gerçek PostgreSQL, RabbitMQ, Redis
 ```
+
+PDF testleri WeasyPrint için Pango ister. macOS'ta: `brew install pango` ve testleri `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib uv run pytest …` ile çalıştırın; Linux/CI'da `libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core` paketleri yeterlidir.
 
 DLQ inceleme: `docker compose exec crm-consumer crm-dlq list <kuyruk>` (ayrıntı: [events.md §5.3](docs/api/events.md#53-dlq-inceleme-ve-yeniden-işleme-ac-07)).

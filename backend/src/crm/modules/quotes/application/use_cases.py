@@ -10,12 +10,16 @@ from decimal import Decimal
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from crm.modules.quotes.application.ports import QuoteFilters, QuotesUnitOfWork
+from crm.modules.quotes.application.ports import (
+    QuoteFilters,
+    QuotePreviewRenderer,
+    QuotesUnitOfWork,
+)
 from crm.modules.quotes.domain.model import Quote, QuoteLine, QuoteStatus, QuoteVersion
 from crm.shared.application.pagination import Page, PageRequest
 from crm.shared.application.ports import Clock
 from crm.shared.domain.access import Actor
-from crm.shared.domain.errors import Conflict, NotFound, ValidationFailed
+from crm.shared.domain.errors import Conflict, NotFound, ServiceUnavailable, ValidationFailed
 from crm.shared.domain.events import DomainEvent
 
 ISTANBUL = ZoneInfo("Europe/Istanbul")
@@ -196,9 +200,12 @@ def _state(quote: Quote, version: QuoteVersion) -> dict[str, Any]:
 class Quotes:
     """Teklif use case'leri tek sınıfta; her metot kendi transaction'ını açar."""
 
-    def __init__(self, uow: UowFactory, clock: Clock) -> None:
+    def __init__(
+        self, uow: UowFactory, clock: Clock, previewer: QuotePreviewRenderer | None = None
+    ) -> None:
         self._uow = uow
         self._clock = clock
+        self._previewer = previewer
 
     # --- okuma -------------------------------------------------------------------------
     def list(self, actor: Actor, filters: QuoteFilters, page: PageRequest) -> Page[Quote]:
@@ -223,6 +230,26 @@ class Quotes:
             if uow.quotes.get(quote_id, actor.scope) is None:
                 raise NotFound()
             return uow.quotes.versions(quote_id)
+
+    def preview(
+        self, actor: Actor, quote_id: uuid.UUID, version_no: int, correlation_id: str | None
+    ) -> bytes:
+        """Versiyonun anlık PDF önizlemesi. Snapshot DB transaction'ında hazırlanır, RPC
+        transaction kapandıktan sonra çağrılır (bağlantı beklerken tutulmaz)."""
+        actor.require("quotes.read")
+        with self._uow() as uow:
+            quote = uow.quotes.get(quote_id, actor.scope)
+            version = uow.quotes.version(quote_id, version_no) if quote else None
+            if version is None:
+                raise NotFound()
+            request = {
+                "quote": content_payload(uow, quote, version, actor),
+                "requested_by": actor_ref(uow, actor),
+                "requested_at": self._clock.now(),
+            }
+        if self._previewer is None:
+            raise ServiceUnavailable("pdf_preview_unavailable", "Önizleme şu an üretilemiyor.")
+        return self._previewer.render(request, correlation_id)
 
     # --- yazma -------------------------------------------------------------------------
     def create(self, actor: Actor, customer_id: uuid.UUID, content: QuoteContent):

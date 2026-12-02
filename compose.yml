@@ -1,6 +1,6 @@
 # Geliştirme ve demo ortamı (mimari.md §8). Kullanım:
 #   cp .env.example .env && docker compose up -d --build
-# PDF ve Reporting servisleri ile gateway ilgili modüllerle eklenecek.
+# Reporting servisi ve gateway ilgili modüllerle eklenecek.
 
 x-crm-app: &crm-app
   build:
@@ -40,6 +40,31 @@ x-notification-app: &notification-app
     - ./secrets/jwt_public.pem:/run/secrets/jwt_public.pem:ro
   depends_on:
     notification-migrate:
+      condition: service_completed_successfully
+    rabbitmq:
+      condition: service_healthy
+
+x-pdf-app: &pdf-app
+  build:
+    context: .
+    dockerfile: deploy/docker/python.Dockerfile
+    args:
+      PACKAGE: pdf-service
+      APP_DIR: services/pdf-service
+      SYSTEM_PACKAGES: libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core
+  image: crm-platform/pdf:dev
+  restart: unless-stopped
+  environment: &pdf-env
+    PDF_DATABASE_URL: postgresql+psycopg://pdf_app:${PDF_APP_PASSWORD}@postgres:5432/pdf
+    PDF_AMQP_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/%2F
+    PDF_JWT_PUBLIC_KEYS: k1=/run/secrets/jwt_public.pem
+    PDF_FILES_DIR: /data/pdf
+    PDF_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  volumes:
+    - ./secrets/jwt_public.pem:/run/secrets/jwt_public.pem:ro
+    - pdf_files:/data/pdf
+  depends_on:
+    pdf-migrate:
       condition: service_completed_successfully
     rabbitmq:
       condition: service_healthy
@@ -129,6 +154,53 @@ services:
     command: ["python", "-m", "notification_service.entrypoints.worker"]
     healthcheck: *worker-health
 
+  # --- PDF Service ---------------------------------------------------------------
+  pdf-migrate:
+    <<: *pdf-app
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *pdf-env
+      PDF_MIGRATOR_DATABASE_URL: postgresql+psycopg://pdf_migrator:${PDF_MIGRATOR_PASSWORD}@postgres:5432/pdf
+    volumes: []
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  pdf-files-init:  # isimli volume root sahipli oluşur; uygulama kullanıcısına (10001) devredilir
+    image: busybox:1.37
+    restart: "no"
+    command: ["chown", "10001:10001", "/data/pdf"]
+    volumes: ["pdf_files:/data/pdf"]
+
+  pdf-api:
+    <<: *pdf-app
+    command: ["uvicorn", "pdf_service.entrypoints.api:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    ports: ["127.0.0.1:8002:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  pdf-worker:
+    <<: *pdf-app
+    command: ["python", "-m", "pdf_service.entrypoints.worker"]
+    healthcheck: *worker-health
+    depends_on:
+      pdf-migrate:
+        condition: service_completed_successfully
+      pdf-files-init:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+
+  pdf-rpc:
+    <<: *pdf-app
+    command: ["python", "-m", "pdf_service.entrypoints.rpc"]
+    healthcheck: *worker-health
+
   crm-migrate:
     <<: *crm-app
     restart: "no"
@@ -182,3 +254,4 @@ services:
 volumes:
   postgres_data:
   rabbitmq_data:
+  pdf_files:

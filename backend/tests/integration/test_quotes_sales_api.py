@@ -305,3 +305,51 @@ def test_competing_sales_never_oversell(api):
         t.join()
     assert sorted(r.status_code for r in results) == [201, 409]
     assert product(api, "SGT-SOK-05")["stock"] == 0
+
+
+def _use_previewer(app, previewer) -> None:
+    container = app.state.container
+    container.__dict__.pop("quotes", None)
+    container.__dict__["quote_previewer"] = previewer
+
+
+def test_preview_sends_snapshot_and_respects_scope(api, app):
+    class FakePreviewer:
+        requests: list = []
+
+        def render(self, request, correlation_id):
+            self.requests.append((request, correlation_id))
+            return b"%PDF-onizleme"
+
+    fake = FakePreviewer()
+    _use_previewer(app, fake)
+    created = quote(api)
+    path = f"/quotes/{created['id']}/versions/1/preview"
+    r = api("ayse.yilmaz", "POST", path)
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "application/pdf"
+    assert r.content == b"%PDF-onizleme"
+    request, correlation_id = fake.requests[0]
+    assert request["quote"]["quote_number"] == created["quote_number"]
+    assert len(request["quote"]["lines"]) == 2
+    assert correlation_id
+    assert api("mert.kaya", "POST", path).status_code == 404
+    assert (
+        api("ayse.yilmaz", "POST", f"/quotes/{created['id']}/versions/9/preview").status_code == 404
+    )
+    assert len(fake.requests) == 1
+
+
+def test_preview_returns_503_when_pdf_service_is_down(api, app, amqp_url):
+    from crm.modules.quotes.adapters.outbound.rpc_preview import RabbitRpcPreviewRenderer
+    from crm_messaging.rpc import RpcClient
+    from crm_messaging.topology import PDF_RPC_EXCHANGE
+
+    client = RpcClient(amqp_url, PDF_RPC_EXCHANGE, "pdf.rpc.render-preview", timeout=2)
+    _use_previewer(app, RabbitRpcPreviewRenderer(client))
+    created = quote(api)
+    r = api("ayse.yilmaz", "POST", f"/quotes/{created['id']}/versions/1/preview")
+    assert r.status_code == 503
+    assert r.json()["code"] == "pdf_preview_unavailable"
+    # ana işlemler etkilenmez
+    assert api("ayse.yilmaz", "GET", f"/quotes/{created['id']}").status_code == 200

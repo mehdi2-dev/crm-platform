@@ -11,6 +11,7 @@ from crm.shared.domain.errors import (
     DomainError,
     Forbidden,
     NotFound,
+    ServiceUnavailable,
     TooManyAttempts,
     Unauthenticated,
     ValidationFailed,
@@ -20,6 +21,7 @@ from crm_common.http import problem
 _STATUS: dict[type[DomainError], int] = {
     Unauthenticated: 401,
     TooManyAttempts: 429,
+    ServiceUnavailable: 503,
     NotFound: 404,
     Forbidden: 403,
     Conflict: 409,

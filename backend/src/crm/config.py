@@ -27,6 +27,15 @@ class Settings(BaseSettings):
     cookie_secure: bool = True
     bcrypt_rounds: int = 12
 
+    # Sistem durumu (ADR-0025): "ad=url" çiftleri, virgülle; Compose DNS adları.
+    health_targets: str = (
+        "notification-api=http://notification-api:8000/health/ready,"
+        "pdf-api=http://pdf-api:8000/health/ready,"
+        "reporting-api=http://reporting-api:8000/health/ready"
+    )
+    health_timeout_seconds: float = 2.0
+    rabbitmq_api_url: str = "http://rabbitmq:15672/api"
+
 
 @lru_cache
 def get_settings() -> Settings:

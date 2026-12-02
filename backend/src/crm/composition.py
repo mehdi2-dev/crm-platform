@@ -7,6 +7,7 @@ from functools import cached_property
 from pathlib import Path
 from types import SimpleNamespace
 
+import httpx
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -42,6 +43,12 @@ from crm.platform.redis import (
     RedisLoginRateLimiter,
     RedisSaleLock,
     make_client,
+)
+from crm.platform.system_status import (
+    HttpHealthProbe,
+    RabbitManagementClient,
+    SystemStatusService,
+    parse_targets,
 )
 from crm.platform.uow import SqlAlchemyUnitOfWork
 from crm.shared.application.pagination import PageRequest
@@ -222,6 +229,17 @@ class Container:
     def reports(self) -> Reports:
         return Reports(
             lambda: SqlReportsUnitOfWork(self.session_factory, audit_logger_factory), self.clock
+        )
+
+    # --- sistem durumu ---------------------------------------------------------------
+    @cached_property
+    def system_status(self) -> SystemStatusService:
+        client = httpx.Client(timeout=self.settings.health_timeout_seconds)
+        return SystemStatusService(
+            HttpHealthProbe(client),
+            RabbitManagementClient(client, self.settings.rabbitmq_api_url, self.settings.amqp_url),
+            parse_targets(self.settings.health_targets),
+            self.clock,
         )
 
     def list_audit_logs(self, actor: Actor, filters: AuditFilters, page: PageRequest):

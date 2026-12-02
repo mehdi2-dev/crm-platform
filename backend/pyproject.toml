@@ -17,6 +17,7 @@ dependencies = [
     "pyjwt[crypto]>=2.10",
     "bcrypt>=4.2",
     "redis>=5.2",
+    "httpx>=0.28",
 ]
 
 [tool.uv.sources]

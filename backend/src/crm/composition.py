@@ -15,6 +15,7 @@ from crm.config import Settings
 from crm.modules.audit.adapters.outbound.sql import SqlAuditReader
 from crm.modules.audit.application.queries import AuditFilters, ListAuditLogs
 from crm.modules.audit.facade import audit_logger_factory
+from crm.modules.catalog.adapters.outbound.cache import RedisCatalogCache
 from crm.modules.catalog.application import use_cases as catalog_uc
 from crm.modules.customers.application import use_cases as customers_uc
 from crm.modules.identity.adapters.outbound.security import BcryptPasswordHasher, RsaTokenIssuer
@@ -164,9 +165,13 @@ class Container:
     def catalog(self) -> SimpleNamespace:
         uow = lambda: SqlCatalogUnitOfWork(self.session_factory, audit_logger_factory)  # noqa: E731
         return SimpleNamespace(
-            categories=catalog_uc.Categories(uow, self.clock),
-            products=catalog_uc.Products(uow, self.clock),
+            categories=catalog_uc.Categories(uow, self.clock, self.catalog_cache),
+            products=catalog_uc.Products(uow, self.clock, self.catalog_cache),
         )
+
+    @cached_property
+    def catalog_cache(self) -> RedisCatalogCache:
+        return RedisCatalogCache(self.cache)
 
     @cached_property
     def quote_previewer(self) -> RabbitRpcPreviewRenderer:
@@ -184,7 +189,11 @@ class Container:
     @cached_property
     def sales(self) -> Sales:
         return Sales(
-            lambda: SqlSalesUnitOfWork(self.session_factory, audit_logger_factory),
+            lambda: SqlSalesUnitOfWork(
+                self.session_factory,
+                audit_logger_factory,
+                on_stock_change=self.catalog_cache.invalidate,
+            ),
             self.clock,
             RedisSaleLock(self.redis),
         )

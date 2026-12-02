@@ -74,14 +74,14 @@ Gerekenler: Docker, [uv](https://docs.astral.sh/uv/) (Python 3.12'yi kendisi kur
 ```bash
 cp .env.example .env
 ./deploy/scripts/gen-jwt-keys.sh    # JWT RS256 anahtar çifti (secrets/, repoya girmez)
-docker compose up -d --build        # PostgreSQL, RabbitMQ, Redis, Mailpit ve CRM process'leri
+docker compose up -d --build        # gateway, tüm servisler, PostgreSQL, RabbitMQ, Redis, Mailpit
 docker compose exec crm-api python -m crm.entrypoints.cli seed-demo   # demo kullanıcı ve ekipler
-curl localhost:8000/health/ready    # API: http://localhost:8000/api/docs
+curl localhost:8080/gateway/health  # tek giriş noktası; API belgeleri: http://localhost:8080/api/docs
 ```
 
 Demo kullanıcıları (parola `.env`'deki `SEED_PASSWORD`): `admin@demo.crm.local`; yöneticiler `can.demir@…`, `elif.sahin@…`; temsilciler `ayse.yilmaz@…`, `mert.kaya@…`, `burak.ozturk@…`, `zeynep.arslan@…` (hepsi `@demo.crm.local`). Gerçek ortamda demo yerine `python -m crm.entrypoints.cli create-admin --email … --name …` kullanılır.
 
-RabbitMQ yönetim arayüzü: http://localhost:15672, e-posta kutusu (Mailpit): http://localhost:8025, Notification API: http://localhost:8001/api/v1/notifications/docs, PDF indirme: http://localhost:8002/files/pdf/…, rapor indirme: http://localhost:8003/files/reports/… (gateway gelene kadar doğrudan).
+Tüm istekler gateway'den geçer (http://localhost:8080): `/api/` CRM, `/api/v1/notifications` ve `/ws` bildirim, `/files/pdf/` PDF, `/files/reports/` raporlar. Servislerin kendi portları dışarı açık değildir. Yardımcı arayüzler: RabbitMQ http://localhost:15672, e-posta kutusu (Mailpit) http://localhost:8025, bildirim API belgeleri http://localhost:8080/api/v1/notifications/docs.
 
 ```bash
 uv sync --all-packages                        # bağımlılıklar ve workspace paketleri (uv.lock)
@@ -89,6 +89,7 @@ uv run ruff check . && uv run ruff format --check .
 (cd backend && uv run lint-imports)           # hexagonal katman kuralları (her servis kendi klasöründe)
 uv run pytest libs backend/tests/unit services/*/tests/unit          # birim testler
 uv run pytest backend/tests/integration services/*/tests/integration # gerçek PostgreSQL, RabbitMQ, Redis
+E2E_BASE_URL=http://localhost:8080 uv run pytest tests/e2e             # çalışan compose'a gateway üzerinden
 ```
 
 PDF testleri WeasyPrint için Pango ister. macOS'ta: `brew install pango` ve testleri `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib uv run pytest …` ile çalıştırın; Linux/CI'da `libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core` paketleri yeterlidir.

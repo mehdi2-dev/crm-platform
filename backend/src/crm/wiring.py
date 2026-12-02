@@ -7,6 +7,7 @@ Her adaptör çağıranın session'ını kullanır, böylece iş tek transaction
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Self
 
@@ -169,8 +170,16 @@ class SqlQuotesUnitOfWork(SqlAlchemyUnitOfWork):
 
 
 class SqlSalesUnitOfWork(SqlAlchemyUnitOfWork):
+    """Satış ve iptal stok değiştirir; commit olursa katalog cache'i düşer (ADR-0023)."""
+
+    def __init__(self, *args, on_stock_change: Callable[[], None] | None = None) -> None:
+        super().__init__(*args)
+        self._on_stock_change = on_stock_change
+
     def __enter__(self) -> Self:
         super().__enter__()
+        if self._on_stock_change:
+            self.after_commit(self._on_stock_change)
         s = self.session
         self.sales = SqlSaleRepository(s)
         self.quotes = quotes_facade.QuotesGateway(s)

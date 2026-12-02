@@ -38,6 +38,13 @@ class RedisCache:
         except redis.RedisError:
             logger.warning("Redis'e yazılamadı", extra={"key": key})
 
+    def incr(self, key: str) -> int | None:
+        try:
+            return int(self._r.incr(key))
+        except redis.RedisError:
+            logger.warning("Redis sayacı artırılamadı; TTL ile düşecek", extra={"key": key})
+            return None
+
     def delete(self, *keys: str) -> None:
         if not keys:
             return

@@ -96,6 +96,12 @@ jobs:
     needs: [lint, unit]
     steps:
       - uses: actions/checkout@v4
+      - name: Gateway yapılandırması (nginx -t)
+        run: >-
+          docker run --rm
+          -v "$PWD/deploy/nginx/nginx.conf:/etc/nginx/nginx.conf:ro"
+          -v "$PWD/deploy/nginx/snippets:/etc/nginx/snippets:ro"
+          nginx:1.27-alpine nginx -t
       - uses: docker/setup-buildx-action@v3
       - name: CRM imajı
         uses: docker/build-push-action@v6

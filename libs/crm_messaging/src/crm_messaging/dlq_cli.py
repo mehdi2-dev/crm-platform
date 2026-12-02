@@ -117,7 +117,9 @@ def cmd_purge(connection, queue: str, message_id: str) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="crm-dlq", description=__doc__.split("\n")[0])
-    parser.add_argument("--amqp-url", default=os.environ.get("AMQP_URL", "amqp://localhost"))
+    # Container'larda servis önekli değişken bulunur (ör. crm-consumer'da CRM_AMQP_URL).
+    default_url = os.environ.get("AMQP_URL") or os.environ.get("CRM_AMQP_URL") or "amqp://localhost"
+    parser.add_argument("--amqp-url", default=default_url)
     sub = parser.add_subparsers(dest="command", required=True)
     p_list = sub.add_parser("list")
     p_list.add_argument("queue")

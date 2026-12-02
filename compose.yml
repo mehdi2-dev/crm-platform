@@ -1,6 +1,6 @@
 # Geliştirme ve demo ortamı (mimari.md §8). Kullanım:
 #   cp .env.example .env && docker compose up -d --build
-# Gateway ilgili modülle eklenecek.
+# Tarayıcı ve API istemcileri yalnızca gateway'e konuşur: http://localhost:8080
 
 x-crm-app: &crm-app
   build:
@@ -99,6 +99,23 @@ x-worker-health: &worker-health
   start_period: 10s
 
 services:
+  gateway:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports: ["127.0.0.1:8080:8080"]
+    volumes:
+      - ./deploy/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./deploy/nginx/snippets:/etc/nginx/snippets:ro
+      - ./deploy/nginx/html:/usr/share/nginx/html:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/gateway/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    depends_on:
+      crm-api:
+        condition: service_healthy
+
   postgres:
     image: postgres:16-alpine
     environment:
@@ -163,7 +180,6 @@ services:
   notification-api:
     <<: *notification-app
     command: ["uvicorn", "notification_service.entrypoints.api:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
-    ports: ["127.0.0.1:8001:8000"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health/ready', timeout=3)"]
       interval: 10s
@@ -198,7 +214,6 @@ services:
   pdf-api:
     <<: *pdf-app
     command: ["uvicorn", "pdf_service.entrypoints.api:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
-    ports: ["127.0.0.1:8002:8000"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health/ready', timeout=3)"]
       interval: 10s
@@ -245,7 +260,6 @@ services:
   reporting-api:
     <<: *reporting-app
     command: ["uvicorn", "reporting_service.entrypoints.api:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
-    ports: ["127.0.0.1:8003:8000"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health/ready', timeout=3)"]
       interval: 10s
@@ -283,8 +297,8 @@ services:
 
   crm-api:
     <<: *crm-app
-    command: ["uvicorn", "crm.entrypoints.api:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
-    ports: ["127.0.0.1:8000:8000"]
+    # Yalnızca gateway'in arkasında: istemci IP'si gateway'in ezdiği X-Forwarded-For'dan okunur.
+    command: ["uvicorn", "crm.entrypoints.api:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--proxy-headers", "--forwarded-allow-ips", "*"]
     environment:
       <<: *crm-env
       # Private key yalnızca crm-api'de (ADR-0004). Üretmek için: deploy/scripts/gen-jwt-keys.sh

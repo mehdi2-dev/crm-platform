@@ -65,6 +65,46 @@ class ProductUsage(Protocol):
     def in_use(self, product_id: uuid.UUID) -> bool: ...
 
 
+class CatalogCache(Protocol):
+    """Okuma cache'i (ADR-0023): fail-open; yazma kararları her zaman DB'den verilir.
+    `invalidate` commit sonrası çağrılır ve katalog cache'inin tamamını düşürür."""
+
+    def categories(self, include_inactive: bool) -> list[Category] | None: ...
+    def put_categories(self, include_inactive: bool, items: list[Category]) -> None: ...
+    def product(self, product_id: uuid.UUID) -> Product | None: ...
+    def put_product(self, product: Product) -> None: ...
+    def products(self, filters: ProductFilters, page: PageRequest) -> Page[Product] | None: ...
+    def put_products(
+        self, filters: ProductFilters, page: PageRequest, result: Page[Product]
+    ) -> None: ...
+    def invalidate(self) -> None: ...
+
+
+class NoCatalogCache:
+    """Cache'siz çalışma (testler, Redis'siz kurulum)."""
+
+    def categories(self, include_inactive):
+        return None
+
+    def put_categories(self, include_inactive, items):
+        pass
+
+    def product(self, product_id):
+        return None
+
+    def put_product(self, product):
+        pass
+
+    def products(self, filters, page):
+        return None
+
+    def put_products(self, filters, page, result):
+        pass
+
+    def invalidate(self):
+        pass
+
+
 class CatalogUnitOfWork(UnitOfWork, Protocol):
     catalog: CatalogRepository
     usage: ProductUsage
@@ -74,14 +114,21 @@ UowFactory = Callable[[], CatalogUnitOfWork]
 
 
 class Categories:
-    def __init__(self, uow: UowFactory, clock: Clock) -> None:
+    def __init__(self, uow: UowFactory, clock: Clock, cache: CatalogCache | None = None) -> None:
         self._uow = uow
         self._clock = clock
+        self._cache = cache or NoCatalogCache()
 
     def list(self, actor: Actor) -> list[Category]:
         actor.require("catalog.read")
+        include_inactive = actor.has("catalog.manage")
+        cached = self._cache.categories(include_inactive)
+        if cached is not None:
+            return cached
         with self._uow() as uow:
-            return uow.catalog.categories(include_inactive=actor.has("catalog.manage"))
+            items = uow.catalog.categories(include_inactive=include_inactive)
+        self._cache.put_categories(include_inactive, items)
+        return items
 
     def create(self, actor: Actor, name: str, description: str | None) -> Category:
         actor.require("catalog.manage")
@@ -99,6 +146,7 @@ class Categories:
                 entity_id=str(category.id),
                 after={"name": name},
             )
+            uow.after_commit(self._cache.invalidate)
             uow.commit()
             return category
 
@@ -135,6 +183,7 @@ class Categories:
                     "is_active": category.is_active,
                 },
             )
+            uow.after_commit(self._cache.invalidate)
             uow.commit()
             return category
 
@@ -155,6 +204,7 @@ class Categories:
                 entity_id=str(category.id),
                 before={"name": category.name},
             )
+            uow.after_commit(self._cache.invalidate)
             uow.commit()
 
 
@@ -171,9 +221,10 @@ class ProductData:
 
 
 class Products:
-    def __init__(self, uow: UowFactory, clock: Clock) -> None:
+    def __init__(self, uow: UowFactory, clock: Clock, cache: CatalogCache | None = None) -> None:
         self._uow = uow
         self._clock = clock
+        self._cache = cache or NoCatalogCache()
 
     def list(self, actor: Actor, filters: ProductFilters, page: PageRequest) -> Page[Product]:
         actor.require("catalog.read")
@@ -181,16 +232,25 @@ class Products:
             filters = ProductFilters(
                 filters.category_id, filters.type, True, filters.q, filters.sort
             )
+        cached = self._cache.products(filters, page)
+        if cached is not None:
+            return cached
         with self._uow() as uow:
-            return uow.catalog.products(filters, page)
+            result = uow.catalog.products(filters, page)
+        self._cache.put_products(filters, page, result)
+        return result
 
     def get(self, actor: Actor, product_id: uuid.UUID) -> Product:
         actor.require("catalog.read")
-        with self._uow() as uow:
-            product = uow.catalog.get_product(product_id)
-            if product is None or (not product.is_active and not actor.has("catalog.manage")):
-                raise NotFound()
-            return product
+        product = self._cache.product(product_id)
+        if product is None:
+            with self._uow() as uow:
+                product = uow.catalog.get_product(product_id)
+            if product is not None:
+                self._cache.put_product(product)
+        if product is None or (not product.is_active and not actor.has("catalog.manage")):
+            raise NotFound()
+        return product
 
     def create(self, actor: Actor, data: ProductData) -> Product:
         actor.require("catalog.manage")
@@ -239,6 +299,7 @@ class Products:
                 entity_id=str(product.id),
                 after=product.audit_view(),
             )
+            uow.after_commit(self._cache.invalidate)
             uow.commit()
             return product
 
@@ -270,6 +331,7 @@ class Products:
                 before=before,
                 after=product.audit_view(),
             )
+            uow.after_commit(self._cache.invalidate)
             uow.commit()
             return product
 
@@ -290,6 +352,7 @@ class Products:
                 before=before,
                 after=product.audit_view(),
             )
+            uow.after_commit(self._cache.invalidate)
             uow.commit()
             return product
 
@@ -315,6 +378,7 @@ class Products:
                 before=before,
                 after=product.audit_view(),
             )
+            uow.after_commit(self._cache.invalidate)
             uow.commit()
 
     def adjust_stock(self, actor: Actor, product_id: uuid.UUID, delta: int, reason: str) -> Product:
@@ -344,6 +408,7 @@ class Products:
                 before=before,
                 after=product.audit_view() | {"reason": reason.strip()},
             )
+            uow.after_commit(self._cache.invalidate)
             uow.commit()
             return product
 

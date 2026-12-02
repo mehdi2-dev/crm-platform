@@ -33,4 +33,5 @@ addopts = "-ra --strict-markers --import-mode=importlib"
 markers = [
     "integration: gerçek PostgreSQL ve RabbitMQ gerektirir",
     "slow: 30 sn kadar süren retry senaryoları",
+    "e2e: çalışan compose'a gateway üzerinden (E2E_BASE_URL)",
 ]

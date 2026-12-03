@@ -76,7 +76,7 @@ cp .env.example .env
 ./deploy/scripts/gen-jwt-keys.sh    # JWT RS256 anahtar çifti (secrets/, repoya girmez)
 docker compose up -d --build        # gateway, tüm servisler, PostgreSQL, RabbitMQ, Redis, Mailpit
 docker compose exec crm-api python -m crm.entrypoints.cli seed-demo   # demo kullanıcı ve ekipler
-curl localhost:8080/gateway/health  # tek giriş noktası; API belgeleri: http://localhost:8080/api/docs
+open http://localhost:8080          # arayüz; API belgeleri: http://localhost:8080/api/docs
 ```
 
 Demo kullanıcıları (parola `.env`'deki `SEED_PASSWORD`): `admin@demo.crm.local`; yöneticiler `can.demir@…`, `elif.sahin@…`; temsilciler `ayse.yilmaz@…`, `mert.kaya@…`, `burak.ozturk@…`, `zeynep.arslan@…` (hepsi `@demo.crm.local`). Gerçek ortamda demo yerine `python -m crm.entrypoints.cli create-admin --email … --name …` kullanılır.
@@ -91,6 +91,16 @@ uv run pytest libs backend/tests/unit services/*/tests/unit          # birim tes
 uv run pytest backend/tests/integration services/*/tests/integration # gerçek PostgreSQL, RabbitMQ, Redis
 E2E_BASE_URL=http://localhost:8080 uv run pytest tests/e2e             # çalışan compose'a gateway üzerinden
 ```
+
+Frontend (Vue 3 + Vite, Node 24):
+
+```bash
+cd frontend && npm ci
+npm run dev        # http://localhost:5173; API, dosya ve WebSocket istekleri compose'daki gateway'e gider
+npm run lint && npm test && npm run build
+```
+
+Var olan bir veritabanına demo kataloğunu eklemek için: `docker compose exec crm-api python -m crm.entrypoints.cli seed-catalog` (tekrar çalıştırılabilir).
 
 PDF testleri WeasyPrint için Pango ister. macOS'ta: `brew install pango` ve testleri `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib uv run pytest …` ile çalıştırın; Linux/CI'da `libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core` paketleri yeterlidir.
 

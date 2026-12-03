@@ -2,9 +2,11 @@
 
     python -m crm.entrypoints.cli create-admin --email admin@firma.com --name "Ad Soyad"
     python -m crm.entrypoints.cli seed-demo
+    python -m crm.entrypoints.cli seed-catalog
 
 `create-admin` parolayı `CRM_ADMIN_PASSWORD` ortam değişkeninden ya da istemden alır.
 `seed-demo` yalnızca boş bir veritabanında demo kullanıcı ve ekiplerini oluşturur.
+`seed-catalog` demo kataloğunu var olan veritabanına ekler; tekrar çalıştırılabilir.
 """
 
 from __future__ import annotations
@@ -131,18 +133,40 @@ def seed_demo(container: Container, password: str) -> None:
     print(f"Demo verisi oluşturuldu. Kullanıcılar: *@{DEMO_DOMAIN}", file=sys.stderr)
 
 
-def _seed_catalog(container: Container, admin: Actor) -> None:
+def _seed_catalog(container: Container, admin: Actor) -> int:
+    """Demo kataloğunu ekler; var olan kategori ve SKU'ları atlar (tekrar çalıştırılabilir)."""
     from crm.modules.catalog.application.use_cases import ProductData
     from crm.modules.catalog.domain.model import ProductType
+    from crm.shared.domain.errors import Conflict
 
     catalog = container.catalog
+    existing = {c.name: c for c in catalog.categories.list(admin)}
+    added = 0
     for category_name, items in DEMO_CATALOG.items():
-        category = catalog.categories.create(admin, category_name, None)
+        category = existing.get(category_name) or catalog.categories.create(
+            admin, category_name, None
+        )
         for sku, name, kind, price, vat, stock in items:
-            catalog.products.create(
-                admin,
-                ProductData(category.id, sku, name, ProductType(kind), price, vat, stock),
-            )
+            try:
+                catalog.products.create(
+                    admin,
+                    ProductData(category.id, sku, name, ProductType(kind), price, vat, stock),
+                )
+                added += 1
+            except Conflict:
+                continue  # SKU zaten var
+    return added
+
+
+def seed_catalog(container: Container) -> None:
+    """Var olan bir veritabanına demo kataloğunu ekler (ilk admin adına)."""
+    with container.identity_unit_of_work() as uow:
+        admin = uow.users.get_by_email(f"admin@{DEMO_DOMAIN}")
+    if admin is None:
+        print("Demo admin bulunamadı; önce seed-demo çalıştırın.", file=sys.stderr)
+        return
+    added = _seed_catalog(container, container.actor_provider(admin.id))
+    print(f"Demo kataloğu: {added} ürün eklendi.", file=sys.stderr)
 
 
 def _seed_leads(container: Container) -> None:
@@ -164,6 +188,7 @@ def main(argv: list[str] | None = None) -> int:
     p_admin.add_argument("--email", required=True)
     p_admin.add_argument("--name", required=True)
     sub.add_parser("seed-demo")
+    sub.add_parser("seed-catalog", help="Demo kataloğunu var olan veritabanına ekler")
     args = parser.parse_args(argv)
 
     settings = get_settings()
@@ -174,6 +199,8 @@ def main(argv: list[str] | None = None) -> int:
             password = os.environ.get("CRM_ADMIN_PASSWORD") or getpass.getpass("Parola: ")
             user = create_admin(container, args.email, args.name, password)
             print(f"Admin oluşturuldu: {user.email}", file=sys.stderr)
+        elif args.command == "seed-catalog":
+            seed_catalog(container)
         else:
             password = os.environ.get("CRM_SEED_PASSWORD")
             if not password:

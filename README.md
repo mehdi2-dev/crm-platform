@@ -104,4 +104,14 @@ Var olan bir veritabanına demo kataloğunu eklemek için: `docker compose exec 
 
 PDF testleri WeasyPrint için Pango ister. macOS'ta: `brew install pango` ve testleri `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib uv run pytest …` ile çalıştırın; Linux/CI'da `libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core` paketleri yeterlidir.
 
+### Merkezi loglama (Graylog, isteğe bağlı)
+
+Graylog ayrı bir profilde çalışır (~2 GB ek bellek); kapalıyken loglar `docker compose logs` ile okunur.
+
+```bash
+docker compose --profile observability -f compose.yml -f compose.observability.yml up -d
+```
+
+Arayüz: http://localhost:9000 (kullanıcı `admin`, parola `.env`'deki `GRAYLOG_ROOT_PASSWORD`). Tüm servisler tek satır JSON log yazar; Graylog bunları `service`, `level`, `correlation_id`, `event_type` gibi alanlara ayırır. Bir isteğin tüm servislerdeki izi, yanıt başlığındaki `X-Correlation-ID` ile aranır: `correlation_id:"<id>"`. Parola, token ve TC kimlik numarası gibi alanlar loglara maskelenerek yazılır.
+
 DLQ inceleme: `docker compose exec crm-consumer crm-dlq list <kuyruk>` (ayrıntı: [events.md §5.3](docs/api/events.md#53-dlq-inceleme-ve-yeniden-işleme-ac-07)).

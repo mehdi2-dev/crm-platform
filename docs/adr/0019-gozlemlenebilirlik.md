@@ -14,10 +14,11 @@ Merkezi loglama ve servisler arası correlation ID isteniyor; bir isteğin CRM, 
 - AMQP `correlation_id` **özelliği** izleme için kullanılmaz; RPC istek/yanıt eşleştirmesine ayrılmıştır ([ADR-0026](0026-teklif-pdf-onizleme-rpc.md)). Tutarlılık için event'ler de izleme ID'sini yalnızca header ve zarfta taşır. RPC isteklerinde izleme ID'si `headers.x-correlation-id`'dedir; `pdf-rpc` loglarına geçer.
 - Hassas alanlar (parola, token, TCKN, `Authorization`) log formatter'ında maskelenir.
 - Health: her serviste `/health/live` ve `/health/ready`.
+- **Uygulama notu (03.12):** Profil Graylog 7.2 + MongoDB 8 + **OpenSearch 2.19** (tek düğüm) ile kuruldu. Graylog Data Node ilk açılışta arayüzden elle sertifika kurulumu (preflight) istediği için tek komutla açılan bir demo profili vermiyordu; OpenSearch Graylog 7'nin desteklediği arama motorudur ve ayrı yönetim adımı gerektirmez. `graylog-provision` adımı GELF UDP girişini ve JSON log alanlarını (`correlation_id`, `service`, `level`, …) ayıran pipeline'ı idempotent olarak oluşturur (`deploy/graylog/provision.py`).
 
 ## Gerekçe
 - Stdout + log driver, uygulamayı Graylog'a bağımlı kılmaz (Graylog kapalıyken servis çalışır).
-- Graylog geliştirme makinesinde ağırdır (MongoDB + Data Node); ayrı profil varsayılan kurulumu hafif tutar.
+- Graylog geliştirme makinesinde ağırdır (MongoDB + arama motoru, ~2 GB bellek); ayrı profil varsayılan kurulumu hafif tutar.
 
 ## Sonuçlar
 - (+) "Satış isteği → SaleCompleted → PDF/Notification/Reporting" zinciri tek correlation ID ile aranabilir.

@@ -1,0 +1,144 @@
+# Gözlemlenebilirlik profili (ADR-0019): Graylog 7 + OpenSearch + MongoDB.
+#
+#   docker compose --profile observability -f compose.yml -f compose.observability.yml up -d
+#
+# Bu dosya ayrıca uygulama container'larının log driver'ını GELF yapar: Docker, her satırı
+# (tek satır JSON) Graylog'un GELF UDP girişine gönderir. Uygulama Graylog'a bağımlı değildir;
+# Graylog kapalıyken UDP paketleri düşer, servisler çalışmaya devam eder. Docker'ın "dual
+# logging" özelliği sayesinde `docker compose logs` da çalışmaya devam eder.
+#
+# Arama motoru olarak Graylog Data Node yerine OpenSearch kullanılır: Data Node ilk açılışta
+# arayüzden elle sertifika kurulumu (preflight) ister; OpenSearch ile profil tek komutla açılır.
+
+x-gelf: &gelf
+  driver: gelf
+  options:
+    gelf-address: udp://127.0.0.1:12201
+    tag: "{{.Name}}"
+
+services:
+  mongodb:
+    image: mongo:8.0.38
+    profiles: [observability]
+    restart: unless-stopped
+    volumes: [graylog_mongo:/data/db]
+
+  opensearch:
+    image: opensearchproject/opensearch:2.19.3
+    profiles: [observability]
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      plugins.security.disabled: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      action.auto_create_index: "false"
+      OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+    ulimits:
+      memlock: {soft: -1, hard: -1}
+      nofile: {soft: 65536, hard: 65536}
+    volumes: [graylog_opensearch:/usr/share/opensearch/data]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  graylog:
+    image: graylog/graylog:7.2.3
+    profiles: [observability]
+    restart: unless-stopped
+    environment:
+      GRAYLOG_PASSWORD_SECRET: ${GRAYLOG_PASSWORD_SECRET}
+      GRAYLOG_ROOT_PASSWORD_SHA2: ${GRAYLOG_ROOT_PASSWORD_SHA2}
+      GRAYLOG_ROOT_TIMEZONE: Europe/Istanbul
+      GRAYLOG_HTTP_BIND_ADDRESS: 0.0.0.0:9000
+      GRAYLOG_HTTP_EXTERNAL_URI: http://localhost:9000/
+      GRAYLOG_ELASTICSEARCH_HOSTS: http://opensearch:9200
+      GRAYLOG_MONGODB_URI: mongodb://mongodb:27017/graylog
+      GRAYLOG_SERVER_JAVA_OPTS: -Xms512m -Xmx768m
+    ports:
+      - "127.0.0.1:9000:9000"          # web arayüzü
+      - "127.0.0.1:12201:12201/udp"    # GELF UDP (Docker log driver'ı buraya gönderir)
+    volumes: [graylog_data:/usr/share/graylog/data]
+    depends_on:
+      mongodb:
+        condition: service_started
+      opensearch:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9000/api/system/lbstatus | grep -q ALIVE"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  # Tek seferlik: GELF girişi, JSON alanlarını ayıran pipeline ve kayıtlı aramalar (idempotent).
+  graylog-provision:
+    image: python:3.12-slim
+    profiles: [observability]
+    restart: "no"
+    command: ["python", "/provision/provision.py"]
+    environment:
+      GRAYLOG_URL: http://graylog:9000
+      GRAYLOG_USER: admin
+      GRAYLOG_PASSWORD: ${GRAYLOG_ROOT_PASSWORD}
+    volumes: ["./deploy/graylog:/provision:ro"]
+    depends_on:
+      graylog:
+        condition: service_healthy
+  crm-api:
+    logging: *gelf
+
+  crm-consumer:
+    logging: *gelf
+
+  crm-migrate:
+    logging: *gelf
+
+  crm-outbox-relay:
+    logging: *gelf
+
+  crm-scheduler:
+    logging: *gelf
+
+  notification-api:
+    logging: *gelf
+
+  notification-migrate:
+    logging: *gelf
+
+  notification-worker:
+    logging: *gelf
+
+  pdf-api:
+    logging: *gelf
+
+  pdf-migrate:
+    logging: *gelf
+
+  pdf-rpc:
+    logging: *gelf
+
+  pdf-worker:
+    logging: *gelf
+
+  reporting-api:
+    logging: *gelf
+
+  reporting-consumer:
+    logging: *gelf
+
+  reporting-migrate:
+    logging: *gelf
+
+  reporting-worker:
+    logging: *gelf
+
+  gateway:
+    logging: *gelf
+
+
+volumes:
+  graylog_mongo:
+  graylog_opensearch:
+  graylog_data:

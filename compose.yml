@@ -51,7 +51,7 @@ x-pdf-app: &pdf-app
     args:
       PACKAGE: pdf-service
       APP_DIR: services/pdf-service
-      SYSTEM_PACKAGES: libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core
+      SYSTEM_PACKAGES: libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core
   image: crm-platform/pdf:dev
   restart: unless-stopped
   environment: &pdf-env

@@ -89,6 +89,13 @@ class OutboxRelay:
             messages = [self._to_message(row) for row in rows]
             results = self._publish(messages)
             published = [row["id"] for row in rows if results[str(row["id"])] is None]
+            for row in rows:
+                if results[str(row["id"])] is None:
+                    # İz zinciri: isteğin correlation ID'si yayınlanan event'e taşınır (ADR-0019).
+                    logger.info("Event yayınlandı", extra={
+                        "event_type": row["event_type"], "message_id": str(row["id"]),
+                        "routing_key": row["routing_key"], "correlation_id": row["correlation_id"],
+                    })  # fmt: skip
             if published:
                 conn.execute(_MARK_PUBLISHED, {"ids": published})
             failures = {k: v for k, v in results.items() if v is not None}

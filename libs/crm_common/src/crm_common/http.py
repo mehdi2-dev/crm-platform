@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -19,14 +20,32 @@ PROBLEM_JSON = "application/problem+json"
 logger = logging.getLogger(__name__)
 
 
+access_logger = logging.getLogger("crm.http")
+
+
 class CorrelationIdMiddleware(BaseHTTPMiddleware):
+    """Correlation ID'yi alır veya üretir ve her isteği tek satırla loglar (ADR-0019).
+    Sorgu dizesi loglanmaz (kişisel veri içerebilir); health uçları gürültü yapmasın
+    diye atlanır."""
+
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         incoming = request.headers.get(CORRELATION_HEADER, "")
         value = incoming if 0 < len(incoming) <= 64 else new_correlation_id()
         token = correlation_id_var.set(value)
+        started = time.perf_counter()
+        status = 500
         try:
             response = await call_next(request)
+            status = response.status_code
         finally:
+            path = request.url.path
+            if not path.startswith("/health"):
+                access_logger.log(
+                    logging.WARNING if status >= 500 else logging.INFO,
+                    "%s %s %s", request.method, path, status,
+                    extra={"method": request.method, "path": path, "status": status,
+                           "duration_ms": round((time.perf_counter() - started) * 1000, 1)},
+                )  # fmt: skip
             correlation_id_var.reset(token)
         response.headers[CORRELATION_HEADER] = value
         return response

@@ -366,7 +366,7 @@ Gateway, gelen `X-Correlation-ID` yoksa `$request_id` ile üretir ve upstream'e 
 | PDF | `pdf-migrate`, `pdf-api`, `pdf-worker`, `pdf-rpc` | `pdf_files` volume'u (`pdf-rpc` kullanmaz); `pdf-rpc` aynı imaj, farklı komut |
 | Reporting | `reporting-migrate`, `reporting-api`, `reporting-consumer`, `reporting-worker` | `report_files` volume'u |
 | Giriş | `gateway`, `frontend` | Tek dış port (ör. 8080) |
-| `observability` profili | `graylog` (7), `mongodb`, `graylog-datanode` | `docker compose --profile observability -f compose.yml -f compose.observability.yml up`; override dosyası servislerin log driver'ını GELF yapar |
+| `observability` profili | `graylog` (7.2), `mongodb`, `opensearch` (2.19), `graylog-provision` | `docker compose --profile observability -f compose.yml -f compose.observability.yml up -d`; override dosyası servislerin log driver'ını GELF yapar, provision adımı GELF girişini ve JSON alan pipeline'ını kurar ([ADR-0019](../adr/0019-gozlemlenebilirlik.md)) |
 
 - Secret'lar (`.env`, JWT anahtarları, RabbitMQ Management izleme kullanıcısı) repo dışında; `.env.example` eksiksiz. JWT private key yalnızca `crm-api` container'ına mount edilir; public key tüm API'lere.
 - Her container `/health/live` (process ayakta) ve `/health/ready` (DB; consumer'larda ayrıca RabbitMQ bağlantısı) sunar; worker'lar için healthcheck komutu bir dosya/heartbeat kontrolüdür.

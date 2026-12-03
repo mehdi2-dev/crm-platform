@@ -49,7 +49,7 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           enable-cache: true
       - name: WeasyPrint sistem kütüphaneleri
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core
       - run: uv sync --frozen --all-packages
       - run: uv run pytest libs backend/tests/unit services/notification-service/tests/unit services/pdf-service/tests/unit services/reporting-service/tests/unit
 
@@ -87,7 +87,7 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           enable-cache: true
       - name: WeasyPrint sistem kütüphaneleri
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core
       - run: uv sync --frozen --all-packages
       - run: uv run pytest backend/tests/integration services/notification-service/tests/integration services/pdf-service/tests/integration services/reporting-service/tests/integration
 
@@ -152,7 +152,7 @@ jobs:
           build-args: |
             PACKAGE=pdf-service
             APP_DIR=services/pdf-service
-            SYSTEM_PACKAGES=libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core
+            SYSTEM_PACKAGES=libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core
           push: false
           tags: crm-platform/pdf:ci
           cache-from: type=gha

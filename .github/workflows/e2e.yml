@@ -1,0 +1,73 @@
+name: E2E
+
+# Compose ayağa kalkar, demo verisi yüklenir; gateway smoke testleri ve api-test-platform
+# koleksiyonları gerçek servislere karşı koşar (mimari.md §7, CRM-60).
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 2 * * *" # her gece 05:00 (TR)
+  workflow_dispatch:
+    inputs:
+      atp_ref:
+        description: "api-test-platform dalı/etiketi"
+        default: main
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.13.10"
+  PYTHON_VERSION: "3.12"
+  BASE: http://localhost:8080
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: api-test-platform (run-collection komutu)
+        uses: actions/checkout@v4
+        with:
+          repository: mehdi2-dev/api-test-platform
+          ref: ${{ inputs.atp_ref || 'main' }}
+          path: .atp
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - name: Koleksiyon çalıştırıcısının bağımlılıkları
+        run: |
+          uv venv .atp/backend/.venv
+          uv pip install --python .atp/backend/.venv -r .atp/backend/requirements.txt
+
+      - name: Compose
+        run: |
+          cp .env.example .env
+          deploy/scripts/gen-jwt-keys.sh
+          docker compose up -d --build --wait --wait-timeout 600
+      - name: Demo verisi
+        run: docker compose exec -T crm-api python -m crm.entrypoints.cli seed-demo
+
+      - name: Gateway smoke testleri
+        run: E2E_BASE_URL=$BASE uv run --all-packages pytest tests/e2e -q
+      - name: API koleksiyonları
+        run: ATP_DIR=.atp/backend BASE_URL=$BASE/api/v1 tests/api-collections/run.sh
+
+      - name: Koleksiyon raporları
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-collections-junit
+          path: tests/api-collections/reports/
+          if-no-files-found: ignore
+      - name: Servis logları (hata olursa)
+        if: failure()
+        run: docker compose ps -a && docker compose logs --no-color --tail 200
+      - name: Kapat
+        if: always()
+        run: docker compose down -v

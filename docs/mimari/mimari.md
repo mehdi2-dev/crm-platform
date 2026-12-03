@@ -640,7 +640,7 @@ sequenceDiagram
 | Kesinti senaryoları | RabbitMQ kapalıyken işlem → outbox'ta bekler, açılınca yayınlanır; PDF/Notification kapalıyken işlem → servis açılınca işlenir; aynı mesaj iki kez → tek kayıt; hep hata veren handler → 3 deneme sonra DLQ; `pdf-rpc` + `pdf-worker` kapalı → önizleme 503, teklif 201, PDF event'i kuyrukta; servis kapalıyken system-status 200 + `down` | Compose ortamı, container durdur/başlat |
 | Sözleşme | Producer çıktısı `crm_contracts` şemasına uyar; consumer örnek payload'ları kabul eder | JSON Schema |
 | Yetki (IDOR) | Route listesinden üretilen parametrik test: 2 ekip × 2 temsilci; liste, detay, güncelleme, alt kaynak, PDF, rapor; yeni route kapsanmazsa test kırılır | pytest + API |
-| API koleksiyonları | Giriş/token aktarımı, lead→teklif→satış akışı, negatif senaryolar (yetkisiz erişim, ikinci satış 409, süresi dolmuş teklif) | api-test-platform koleksiyonları (`tests/api-collections/`) |
+| API koleksiyonları | Giriş/token aktarımı, lead→teklif→onay→satış akışı ve tutarlar, negatif senaryolar (yetkisiz erişim, başka ekibin kaydı 404, onaysız/ikinci satış 409, geçmiş tarihli teklif 422, mükerrer lead 409) | api-test-platform `run-collection` komutu; koleksiyonlar `tests/api-collections/` (platformdan içe aktarılabilir) |
 | Uçtan uca | AC-01 demo senaryosu | Compose + API koleksiyonu |
 
 ## 14. CI/CD (GitHub Actions)
@@ -652,7 +652,7 @@ sequenceDiagram
 | integration | PostgreSQL 16, RabbitMQ 4.4, Redis 8 service container'ları ile `pytest tests/integration` | PR, main |
 | frontend | `npm ci`, lint, unit test, `vite build` (Node 24) | PR, main |
 | build | Her servis için Docker image build (main'de GHCR'a push) | PR (build), main (push) |
-| e2e | Compose ayağa kalkar; api-test-platform koleksiyonları ve kesinti senaryoları | main + nightly |
+| e2e (`e2e.yml`) | Compose ayağa kalkar, demo verisi yüklenir; gateway smoke testleri ve api-test-platform koleksiyonları (JUnit raporu artifact olarak); kesinti senaryoları CRM-61 | PR, main, her gece |
 
 ## 15. Senkron ve asenkron: üç eksen
 

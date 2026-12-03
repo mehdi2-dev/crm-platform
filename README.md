@@ -90,6 +90,7 @@ uv run ruff check . && uv run ruff format --check .
 uv run pytest libs backend/tests/unit services/*/tests/unit          # birim testler
 uv run pytest backend/tests/integration services/*/tests/integration # gerçek PostgreSQL, RabbitMQ, Redis
 E2E_BASE_URL=http://localhost:8080 uv run pytest tests/e2e             # çalışan compose'a gateway üzerinden
+tests/api-collections/run.sh                  # api-test-platform koleksiyonları (tests/api-collections/README.md)
 ```
 
 Frontend (Vue 3 + Vite, Node 24):

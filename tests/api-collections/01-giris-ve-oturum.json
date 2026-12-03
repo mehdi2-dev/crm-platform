@@ -1,0 +1,389 @@
+{
+  "format": "api-test-platform/collection",
+  "version": 1,
+  "name": "CRM 01 · Giriş ve oturum",
+  "description": "Satış temsilcisi giriş yapar, token ile profilini okur; token yok/bozuk/yetkisiz durumlar RFC 7807 problem cevabı ve correlation_id döner.",
+  "stop_on_failure": false,
+  "apis": [
+    {
+      "name": "Temsilci girişi",
+      "method": "POST",
+      "url": "{{base_url}}/auth/login",
+      "headers": [
+        {
+          "key": "Accept",
+          "value": "application/json",
+          "enabled": true
+        }
+      ],
+      "query_params": [],
+      "body_type": "json",
+      "body": "{\n  \"email\": \"{{rep_email}}\",\n  \"password\": \"{{password}}\"\n}",
+      "auth": {
+        "type": "none"
+      },
+      "assertions": [
+        {
+          "type": "status_code",
+          "operator": "equals",
+          "expected": "200",
+          "enabled": true
+        },
+        {
+          "type": "response_time",
+          "operator": "less_than",
+          "expected": "2000",
+          "enabled": true
+        },
+        {
+          "type": "json_path",
+          "target": "$.access_token",
+          "operator": "type_is",
+          "enabled": true,
+          "expected": "string"
+        },
+        {
+          "type": "json_path",
+          "target": "$.token_type",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "Bearer"
+        },
+        {
+          "type": "json_path",
+          "target": "$.expires_in",
+          "operator": "greater_than",
+          "enabled": true,
+          "expected": "0"
+        },
+        {
+          "type": "json_path",
+          "target": "$.user.role",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "sales_rep"
+        }
+      ]
+    },
+    {
+      "name": "Profil (auth/me)",
+      "method": "GET",
+      "url": "{{base_url}}/auth/me",
+      "headers": [
+        {
+          "key": "Accept",
+          "value": "application/json",
+          "enabled": true
+        }
+      ],
+      "query_params": [],
+      "body_type": "none",
+      "body": null,
+      "auth": {
+        "type": "bearer",
+        "token": "{{rep_token}}"
+      },
+      "assertions": [
+        {
+          "type": "status_code",
+          "operator": "equals",
+          "expected": "200",
+          "enabled": true
+        },
+        {
+          "type": "json_path",
+          "target": "$.email",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "{{rep_email}}"
+        },
+        {
+          "type": "json_path",
+          "target": "$.role",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "sales_rep"
+        },
+        {
+          "type": "json_path",
+          "target": "$.password_hash",
+          "operator": "not_exists",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "name": "Hatalı parola",
+      "method": "POST",
+      "url": "{{base_url}}/auth/login",
+      "headers": [
+        {
+          "key": "Accept",
+          "value": "application/json",
+          "enabled": true
+        }
+      ],
+      "query_params": [],
+      "body_type": "json",
+      "body": "{\n  \"email\": \"{{rep_email}}\",\n  \"password\": \"yanlis-parola-{{$randomInt}}\"\n}",
+      "auth": {
+        "type": "none"
+      },
+      "assertions": [
+        {
+          "type": "status_code",
+          "operator": "equals",
+          "expected": "401",
+          "enabled": true
+        },
+        {
+          "type": "json_path",
+          "target": "$.code",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "invalid_credentials"
+        },
+        {
+          "type": "json_path",
+          "target": "$.correlation_id",
+          "operator": "exists",
+          "enabled": true
+        },
+        {
+          "type": "json_path",
+          "target": "$.access_token",
+          "operator": "not_exists",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "name": "Token olmadan lead listesi",
+      "method": "GET",
+      "url": "{{base_url}}/leads",
+      "headers": [
+        {
+          "key": "Accept",
+          "value": "application/json",
+          "enabled": true
+        }
+      ],
+      "query_params": [],
+      "body_type": "none",
+      "body": null,
+      "auth": {
+        "type": "none"
+      },
+      "assertions": [
+        {
+          "type": "status_code",
+          "operator": "equals",
+          "expected": "401",
+          "enabled": true
+        },
+        {
+          "type": "json_path",
+          "target": "$.code",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "authentication_required"
+        },
+        {
+          "type": "json_path",
+          "target": "$.correlation_id",
+          "operator": "exists",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "name": "Bozuk token",
+      "method": "GET",
+      "url": "{{base_url}}/auth/me",
+      "headers": [
+        {
+          "key": "Accept",
+          "value": "application/json",
+          "enabled": true
+        }
+      ],
+      "query_params": [],
+      "body_type": "none",
+      "body": null,
+      "auth": {
+        "type": "bearer",
+        "token": "bozuk.token.degeri"
+      },
+      "assertions": [
+        {
+          "type": "status_code",
+          "operator": "equals",
+          "expected": "401",
+          "enabled": true
+        },
+        {
+          "type": "json_path",
+          "target": "$.code",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "invalid_token"
+        },
+        {
+          "type": "json_path",
+          "target": "$.correlation_id",
+          "operator": "exists",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "name": "Temsilci kullanıcı listesini göremez",
+      "method": "GET",
+      "url": "{{base_url}}/users",
+      "headers": [
+        {
+          "key": "Accept",
+          "value": "application/json",
+          "enabled": true
+        }
+      ],
+      "query_params": [],
+      "body_type": "none",
+      "body": null,
+      "auth": {
+        "type": "bearer",
+        "token": "{{rep_token}}"
+      },
+      "assertions": [
+        {
+          "type": "status_code",
+          "operator": "equals",
+          "expected": "403",
+          "enabled": true
+        },
+        {
+          "type": "json_path",
+          "target": "$.code",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "permission_denied"
+        },
+        {
+          "type": "json_path",
+          "target": "$.correlation_id",
+          "operator": "exists",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "name": "Lead listesi (sayfalı)",
+      "method": "GET",
+      "url": "{{base_url}}/leads",
+      "headers": [
+        {
+          "key": "Accept",
+          "value": "application/json",
+          "enabled": true
+        }
+      ],
+      "query_params": [
+        {
+          "key": "page_size",
+          "value": "5",
+          "enabled": true
+        }
+      ],
+      "body_type": "none",
+      "body": null,
+      "auth": {
+        "type": "bearer",
+        "token": "{{rep_token}}"
+      },
+      "assertions": [
+        {
+          "type": "status_code",
+          "operator": "equals",
+          "expected": "200",
+          "enabled": true
+        },
+        {
+          "type": "response_time",
+          "operator": "less_than",
+          "expected": "2000",
+          "enabled": true
+        },
+        {
+          "type": "json_path",
+          "target": "$.items",
+          "operator": "type_is",
+          "enabled": true,
+          "expected": "array"
+        },
+        {
+          "type": "json_path",
+          "target": "$.page_size",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "5"
+        },
+        {
+          "type": "json_path",
+          "target": "$.total",
+          "operator": "type_is",
+          "enabled": true,
+          "expected": "number"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "api": 0,
+      "enabled": true,
+      "extractions": [
+        {
+          "variable": "rep_token",
+          "source": "json_path",
+          "path": "$.access_token",
+          "secret": true
+        }
+      ]
+    },
+    {
+      "api": 1,
+      "enabled": true,
+      "extractions": []
+    },
+    {
+      "api": 2,
+      "enabled": true,
+      "extractions": []
+    },
+    {
+      "api": 3,
+      "enabled": true,
+      "extractions": []
+    },
+    {
+      "api": 4,
+      "enabled": true,
+      "extractions": []
+    },
+    {
+      "api": 5,
+      "enabled": true,
+      "extractions": []
+    },
+    {
+      "api": 6,
+      "enabled": true,
+      "extractions": []
+    }
+  ],
+  "required_variables": [
+    "base_url",
+    "password",
+    "rep_email"
+  ]
+}

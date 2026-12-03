@@ -25,3 +25,4 @@ dist/
 # Derleme ve sırlar
 *.egg-info/
 secrets/
+tests/api-collections/reports/

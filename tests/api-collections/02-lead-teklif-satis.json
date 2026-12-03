@@ -1,0 +1,940 @@
+{
+  "format": "api-test-platform/collection",
+  "version": 1,
+  "name": "CRM 02 · Lead → teklif → onay → satış",
+  "description": "Uçtan uca satış akışı: lead nitelendirilip müşteriye dönüşür, eşik üstü indirimli teklif yönetici onayına düşer, onaylanınca satışa çevrilir. Tutarlar ve durum geçişleri doğrulanır.",
+  "stop_on_failure": true,
+  "apis": [
+    {
+      "name": "Temsilci girişi",
+      "method": "POST",
+      "url": "{{base_url}}/auth/login",
+      "headers": [
+        {
+          "key": "Accept",
+          "value": "application/json",
+          "enabled": true
+        }
+      ],
+      "query_params": [],
+      "body_type": "json",
+      "body": "{\n  \"email\": \"{{rep_email}}\",\n  \"password\": \"{{password}}\"\n}",
+      "auth": {
+        "type": "none"
+      },
+      "assertions": [
+        {
+          "type": "status_code",
+          "operator": "equals",
+          "expected": "200",
+          "enabled": true
+        },
+        {
+          "type": "response_time",
+          "operator": "less_than",
+          "expected": "2000",
+          "enabled": true
+        },
+        {
+          "type": "json_path",
+          "target": "$.access_token",
+          "operator": "type_is",
+          "enabled": true,
+          "expected": "string"
+        },
+        {
+          "type": "json_path",
+          "target": "$.token_type",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "Bearer"
+        },
+        {
+          "type": "json_path",
+          "target": "$.expires_in",
+          "operator": "greater_than",
+          "enabled": true,
+          "expected": "0"
+        },
+        {
+          "type": "json_path",
+          "target": "$.user.role",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "sales_rep"
+        }
+      ]
+    },
+    {
+      "name": "Yönetici girişi",
+      "method": "POST",
+      "url": "{{base_url}}/auth/login",
+      "headers": [
+        {
+          "key": "Accept",
+          "value": "application/json",
+          "enabled": true
+        }
+      ],
+      "query_params": [],
+      "body_type": "json",
+      "body": "{\n  \"email\": \"{{manager_email}}\",\n  \"password\": \"{{password}}\"\n}",
+      "auth": {
+        "type": "none"
+      },
+      "assertions": [
+        {
+          "type": "status_code",
+          "operator": "equals",
+          "expected": "200",
+          "enabled": true
+        },
+        {
+          "type": "response_time",
+          "operator": "less_than",
+          "expected": "2000",
+          "enabled": true
+        },
+        {
+          "type": "json_path",
+          "target": "$.access_token",
+          "operator": "type_is",
+          "enabled": true,
+          "expected": "string"
+        },
+        {
+          "type": "json_path",
+          "target": "$.token_type",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "Bearer"
+        },
+        {
+          "type": "json_path",
+          "target": "$.expires_in",
+          "operator": "greater_than",
+          "enabled": true,
+          "expected": "0"
+        },
+        {
+          "type": "json_path",
+          "target": "$.user.role",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "manager"
+        }
+      ]
+    },
+    {
+      "name": "Lead oluştur",
+      "method": "POST",
+      "url": "{{base_url}}/leads",
+      "headers": [
+        {
+          "key": "Accept",
+          "value": "application/json",
+          "enabled": true
+        }
+      ],
+      "query_params": [],
+      "body_type": "json",
+      "body": "{\n  \"contact_name\": \"Koleksiyon Testi\",\n  \"company_name\": \"Test Mutfak {{$randomInt}} A.Ş.\",\n  \"email\": \"koleksiyon-{{$uuid}}@ornek.com\",\n  \"source\": \"website\"\n}",
+      "auth": {
+        "type": "bearer",
+        "token": "{{rep_token}}"
+      },
+      "assertions": [
+        {
+          "type": "status_code",
+          "operator": "equals",
+          "expected": "201",
+          "enabled": true
+        },
+        {
+          "type": "json_path",
+          "target": "$.status",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "new"
+        },
+        {
+          "type": "json_path",
+          "target": "$.owner_id",
+          "operator": "exists",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "name": "Lead: iletişime geçildi",
+      "method": "POST",
+      "url": "{{base_url}}/leads/{{lead_id}}/status",
+      "headers": [
+        {
+          "key": "Accept",
+          "value": "application/json",
+          "enabled": true
+        }
+      ],
+      "query_params": [],
+      "body_type": "json",
+      "body": "{\n  \"status\": \"contacted\"\n}",
+      "auth": {
+        "type": "bearer",
+        "token": "{{rep_token}}"
+      },
+      "assertions": [
+        {
+          "type": "status_code",
+          "operator": "equals",
+          "expected": "200",
+          "enabled": true
+        },
+        {
+          "type": "json_path",
+          "target": "$.status",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "contacted"
+        }
+      ]
+    },
+    {
+      "name": "Lead: nitelikli",
+      "method": "POST",
+      "url": "{{base_url}}/leads/{{lead_id}}/status",
+      "headers": [
+        {
+          "key": "Accept",
+          "value": "application/json",
+          "enabled": true
+        }
+      ],
+      "query_params": [],
+      "body_type": "json",
+      "body": "{\n  \"status\": \"qualified\"\n}",
+      "auth": {
+        "type": "bearer",
+        "token": "{{rep_token}}"
+      },
+      "assertions": [
+        {
+          "type": "status_code",
+          "operator": "equals",
+          "expected": "200",
+          "enabled": true
+        },
+        {
+          "type": "json_path",
+          "target": "$.status",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "qualified"
+        }
+      ]
+    },
+    {
+      "name": "Lead → müşteri",
+      "method": "POST",
+      "url": "{{base_url}}/leads/{{lead_id}}/convert",
+      "headers": [
+        {
+          "key": "Accept",
+          "value": "application/json",
+          "enabled": true
+        }
+      ],
+      "query_params": [],
+      "body_type": "json",
+      "body": "{\n  \"customer\": {\n    \"type\": \"corporate\",\n    \"company_name\": \"{{company_name}}\",\n    \"tax_office\": \"Kadıköy\",\n    \"tax_number\": \"{{$timestamp}}\"\n  }\n}",
+      "auth": {
+        "type": "bearer",
+        "token": "{{rep_token}}"
+      },
+      "assertions": [
+        {
+          "type": "status_code",
+          "operator": "equals",
+          "expected": "201",
+          "enabled": true
+        },
+        {
+          "type": "json_path",
+          "target": "$.lead.status",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "converted"
+        },
+        {
+          "type": "json_path",
+          "target": "$.customer_id",
+          "operator": "exists",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "name": "Ürün bul (HZM-KURULUM)",
+      "method": "GET",
+      "url": "{{base_url}}/products",
+      "headers": [
+        {
+          "key": "Accept",
+          "value": "application/json",
+          "enabled": true
+        }
+      ],
+      "query_params": [
+        {
+          "key": "q",
+          "value": "HZM-KURULUM",
+          "enabled": true
+        }
+      ],
+      "body_type": "none",
+      "body": null,
+      "auth": {
+        "type": "bearer",
+        "token": "{{rep_token}}"
+      },
+      "assertions": [
+        {
+          "type": "status_code",
+          "operator": "equals",
+          "expected": "200",
+          "enabled": true
+        },
+        {
+          "type": "json_path",
+          "target": "$.items[0].sku",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "HZM-KURULUM"
+        },
+        {
+          "type": "json_path",
+          "target": "$.items[0].unit_price",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "12000.00"
+        }
+      ]
+    },
+    {
+      "name": "Geçmiş tarihli teklif reddedilir",
+      "method": "POST",
+      "url": "{{base_url}}/quotes",
+      "headers": [
+        {
+          "key": "Accept",
+          "value": "application/json",
+          "enabled": true
+        }
+      ],
+      "query_params": [],
+      "body_type": "json",
+      "body": "{\n  \"customer_id\": \"{{customer_id}}\",\n  \"valid_until\": \"2020-01-01\",\n  \"lines\": [\n    {\n      \"product_id\": \"{{product_id}}\",\n      \"quantity\": 1\n    }\n  ]\n}",
+      "auth": {
+        "type": "bearer",
+        "token": "{{rep_token}}"
+      },
+      "assertions": [
+        {
+          "type": "status_code",
+          "operator": "equals",
+          "expected": "422",
+          "enabled": true
+        },
+        {
+          "type": "json_path",
+          "target": "$.code",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "validation_error"
+        },
+        {
+          "type": "json_path",
+          "target": "$.correlation_id",
+          "operator": "exists",
+          "enabled": true
+        },
+        {
+          "type": "json_path",
+          "target": "$.detail",
+          "operator": "contains",
+          "enabled": true,
+          "expected": "Geçerlilik tarihi"
+        }
+      ]
+    },
+    {
+      "name": "Teklif oluştur (%25 indirim)",
+      "method": "POST",
+      "url": "{{base_url}}/quotes",
+      "headers": [
+        {
+          "key": "Accept",
+          "value": "application/json",
+          "enabled": true
+        }
+      ],
+      "query_params": [],
+      "body_type": "json",
+      "body": "{\n  \"customer_id\": \"{{customer_id}}\",\n  \"valid_until\": \"2030-12-31\",\n  \"lines\": [\n    {\n      \"product_id\": \"{{product_id}}\",\n      \"quantity\": 2,\n      \"discount_rate\": \"25\"\n    }\n  ]\n}",
+      "auth": {
+        "type": "bearer",
+        "token": "{{rep_token}}"
+      },
+      "assertions": [
+        {
+          "type": "status_code",
+          "operator": "equals",
+          "expected": "201",
+          "enabled": true
+        },
+        {
+          "type": "json_path",
+          "target": "$.status",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "draft"
+        },
+        {
+          "type": "json_path",
+          "target": "$.quote_number",
+          "operator": "matches",
+          "enabled": true,
+          "expected": "^TKF-\\d{4}-\\d{6}$"
+        },
+        {
+          "type": "json_path",
+          "target": "$.current_version.subtotal",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "24000.00"
+        },
+        {
+          "type": "json_path",
+          "target": "$.current_version.discount_total",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "6000.00"
+        },
+        {
+          "type": "json_path",
+          "target": "$.current_version.vat_total",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "3600.00"
+        },
+        {
+          "type": "json_path",
+          "target": "$.current_version.grand_total",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "21600.00"
+        }
+      ]
+    },
+    {
+      "name": "Teklifi onaya gönder",
+      "method": "POST",
+      "url": "{{base_url}}/quotes/{{quote_id}}/submit",
+      "headers": [
+        {
+          "key": "Accept",
+          "value": "application/json",
+          "enabled": true
+        }
+      ],
+      "query_params": [],
+      "body_type": "none",
+      "body": null,
+      "auth": {
+        "type": "bearer",
+        "token": "{{rep_token}}"
+      },
+      "assertions": [
+        {
+          "type": "status_code",
+          "operator": "equals",
+          "expected": "200",
+          "enabled": true
+        },
+        {
+          "type": "json_path",
+          "target": "$.status",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "pending_approval"
+        },
+        {
+          "type": "json_path",
+          "target": "$.current_version.approval_required",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "true"
+        },
+        {
+          "type": "json_path",
+          "target": "$.current_version.discount_threshold",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "15.00"
+        }
+      ]
+    },
+    {
+      "name": "Temsilci kendi teklifini onaylayamaz",
+      "method": "POST",
+      "url": "{{base_url}}/quotes/{{quote_id}}/approve",
+      "headers": [
+        {
+          "key": "Accept",
+          "value": "application/json",
+          "enabled": true
+        }
+      ],
+      "query_params": [],
+      "body_type": "none",
+      "body": null,
+      "auth": {
+        "type": "bearer",
+        "token": "{{rep_token}}"
+      },
+      "assertions": [
+        {
+          "type": "status_code",
+          "operator": "equals",
+          "expected": "403",
+          "enabled": true
+        },
+        {
+          "type": "json_path",
+          "target": "$.code",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "permission_denied"
+        },
+        {
+          "type": "json_path",
+          "target": "$.correlation_id",
+          "operator": "exists",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "name": "Onaysız teklif satışa çevrilemez",
+      "method": "POST",
+      "url": "{{base_url}}/sales",
+      "headers": [
+        {
+          "key": "Accept",
+          "value": "application/json",
+          "enabled": true
+        }
+      ],
+      "query_params": [],
+      "body_type": "json",
+      "body": "{\n  \"quote_id\": \"{{quote_id}}\"\n}",
+      "auth": {
+        "type": "bearer",
+        "token": "{{rep_token}}"
+      },
+      "assertions": [
+        {
+          "type": "status_code",
+          "operator": "equals",
+          "expected": "409",
+          "enabled": true
+        },
+        {
+          "type": "json_path",
+          "target": "$.code",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "quote_not_approved"
+        },
+        {
+          "type": "json_path",
+          "target": "$.correlation_id",
+          "operator": "exists",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "name": "Yönetici onaylar",
+      "method": "POST",
+      "url": "{{base_url}}/quotes/{{quote_id}}/approve",
+      "headers": [
+        {
+          "key": "Accept",
+          "value": "application/json",
+          "enabled": true
+        }
+      ],
+      "query_params": [],
+      "body_type": "none",
+      "body": null,
+      "auth": {
+        "type": "bearer",
+        "token": "{{manager_token}}"
+      },
+      "assertions": [
+        {
+          "type": "status_code",
+          "operator": "equals",
+          "expected": "200",
+          "enabled": true
+        },
+        {
+          "type": "json_path",
+          "target": "$.status",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "approved"
+        },
+        {
+          "type": "json_path",
+          "target": "$.current_version.decided_by",
+          "operator": "exists",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "name": "Satış oluştur",
+      "method": "POST",
+      "url": "{{base_url}}/sales",
+      "headers": [
+        {
+          "key": "Accept",
+          "value": "application/json",
+          "enabled": true
+        }
+      ],
+      "query_params": [],
+      "body_type": "json",
+      "body": "{\n  \"quote_id\": \"{{quote_id}}\"\n}",
+      "auth": {
+        "type": "bearer",
+        "token": "{{rep_token}}"
+      },
+      "assertions": [
+        {
+          "type": "status_code",
+          "operator": "equals",
+          "expected": "201",
+          "enabled": true
+        },
+        {
+          "type": "json_path",
+          "target": "$.status",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "completed"
+        },
+        {
+          "type": "json_path",
+          "target": "$.sale_number",
+          "operator": "matches",
+          "enabled": true,
+          "expected": "^STS-\\d{4}-\\d{6}$"
+        },
+        {
+          "type": "json_path",
+          "target": "$.grand_total",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "21600.00"
+        },
+        {
+          "type": "json_path",
+          "target": "$.effective_discount_rate",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "25.00"
+        }
+      ]
+    },
+    {
+      "name": "Aynı tekliften ikinci satış olmaz",
+      "method": "POST",
+      "url": "{{base_url}}/sales",
+      "headers": [
+        {
+          "key": "Accept",
+          "value": "application/json",
+          "enabled": true
+        }
+      ],
+      "query_params": [],
+      "body_type": "json",
+      "body": "{\n  \"quote_id\": \"{{quote_id}}\"\n}",
+      "auth": {
+        "type": "bearer",
+        "token": "{{rep_token}}"
+      },
+      "assertions": [
+        {
+          "type": "status_code",
+          "operator": "equals",
+          "expected": "409",
+          "enabled": true
+        },
+        {
+          "type": "json_path",
+          "target": "$.code",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "quote_already_converted"
+        },
+        {
+          "type": "json_path",
+          "target": "$.correlation_id",
+          "operator": "exists",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "name": "Satış detayı",
+      "method": "GET",
+      "url": "{{base_url}}/sales/{{sale_id}}",
+      "headers": [
+        {
+          "key": "Accept",
+          "value": "application/json",
+          "enabled": true
+        }
+      ],
+      "query_params": [],
+      "body_type": "none",
+      "body": null,
+      "auth": {
+        "type": "bearer",
+        "token": "{{rep_token}}"
+      },
+      "assertions": [
+        {
+          "type": "status_code",
+          "operator": "equals",
+          "expected": "200",
+          "enabled": true
+        },
+        {
+          "type": "json_path",
+          "target": "$.lines[0].sku",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "HZM-KURULUM"
+        },
+        {
+          "type": "json_path",
+          "target": "$.lines[0].quantity",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "2"
+        },
+        {
+          "type": "json_path",
+          "target": "$.customer_id",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "{{customer_id}}"
+        },
+        {
+          "type": "json_path",
+          "target": "$.pdf_url",
+          "operator": "contains",
+          "enabled": true,
+          "expected": "/files/pdf/sales/"
+        }
+      ]
+    },
+    {
+      "name": "Teklif artık 'converted'",
+      "method": "GET",
+      "url": "{{base_url}}/quotes/{{quote_id}}",
+      "headers": [
+        {
+          "key": "Accept",
+          "value": "application/json",
+          "enabled": true
+        }
+      ],
+      "query_params": [],
+      "body_type": "none",
+      "body": null,
+      "auth": {
+        "type": "bearer",
+        "token": "{{rep_token}}"
+      },
+      "assertions": [
+        {
+          "type": "status_code",
+          "operator": "equals",
+          "expected": "200",
+          "enabled": true
+        },
+        {
+          "type": "json_path",
+          "target": "$.status",
+          "operator": "equals",
+          "enabled": true,
+          "expected": "converted"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "api": 0,
+      "enabled": true,
+      "extractions": [
+        {
+          "variable": "rep_token",
+          "source": "json_path",
+          "path": "$.access_token",
+          "secret": true
+        }
+      ]
+    },
+    {
+      "api": 1,
+      "enabled": true,
+      "extractions": [
+        {
+          "variable": "manager_token",
+          "source": "json_path",
+          "path": "$.access_token",
+          "secret": true
+        }
+      ]
+    },
+    {
+      "api": 2,
+      "enabled": true,
+      "extractions": [
+        {
+          "variable": "lead_id",
+          "source": "json_path",
+          "path": "$.id",
+          "secret": false
+        },
+        {
+          "variable": "company_name",
+          "source": "json_path",
+          "path": "$.company_name",
+          "secret": false
+        }
+      ]
+    },
+    {
+      "api": 3,
+      "enabled": true,
+      "extractions": []
+    },
+    {
+      "api": 4,
+      "enabled": true,
+      "extractions": []
+    },
+    {
+      "api": 5,
+      "enabled": true,
+      "extractions": [
+        {
+          "variable": "customer_id",
+          "source": "json_path",
+          "path": "$.customer_id",
+          "secret": false
+        }
+      ]
+    },
+    {
+      "api": 6,
+      "enabled": true,
+      "extractions": [
+        {
+          "variable": "product_id",
+          "source": "json_path",
+          "path": "$.items[0].id",
+          "secret": false
+        }
+      ]
+    },
+    {
+      "api": 7,
+      "enabled": true,
+      "extractions": []
+    },
+    {
+      "api": 8,
+      "enabled": true,
+      "extractions": [
+        {
+          "variable": "quote_id",
+          "source": "json_path",
+          "path": "$.id",
+          "secret": false
+        }
+      ]
+    },
+    {
+      "api": 9,
+      "enabled": true,
+      "extractions": []
+    },
+    {
+      "api": 10,
+      "enabled": true,
+      "extractions": []
+    },
+    {
+      "api": 11,
+      "enabled": true,
+      "extractions": []
+    },
+    {
+      "api": 12,
+      "enabled": true,
+      "extractions": []
+    },
+    {
+      "api": 13,
+      "enabled": true,
+      "extractions": [
+        {
+          "variable": "sale_id",
+          "source": "json_path",
+          "path": "$.id",
+          "secret": false
+        }
+      ]
+    },
+    {
+      "api": 14,
+      "enabled": true,
+      "extractions": []
+    },
+    {
+      "api": 15,
+      "enabled": true,
+      "extractions": []
+    },
+    {
+      "api": 16,
+      "enabled": true,
+      "extractions": []
+    }
+  ],
+  "required_variables": [
+    "base_url",
+    "password",
+    "rep_email",
+    "manager_email"
+  ]
+}

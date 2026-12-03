@@ -10,6 +10,7 @@ import InfoList from "@/components/InfoList.vue";
 import ModalDialog from "@/components/ModalDialog.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
+import TaskPanel from "@/components/TaskPanel.vue";
 import { useUsers } from "@/composables/useUsers";
 import { useSessionStore } from "@/stores/session";
 import { useToastStore } from "@/stores/toast";
@@ -197,6 +198,7 @@ watch(id, load);
           <ActivityPanel :id="lead.id" parent="leads" :readonly="lead.status === 'converted'" />
         </div>
         <aside class="stack">
+          <TaskPanel :lead-id="lead.id" :readonly="lead.status === 'converted'" />
           <section class="card">
             <h3>Geçmiş</h3>
             <p v-if="history.length === 0" class="muted">Kayıt yok.</p>

@@ -41,6 +41,19 @@ const MESSAGES: Record<string, string> = {
   permission_denied: "Bu işlem için yetkiniz yok.",
   resource_not_found: "Kayıt bulunamadı.",
   service_unavailable: "Servis şu an yanıt veremiyor, birazdan tekrar deneyin.",
+  // Teklif ve satış (409/422): kullanıcının ne yapması gerektiğini söyleyen metinler.
+  quote_not_approved: "Satış yapmak için teklifin onaylanmış olması gerekir.",
+  quote_expired: "Teklifin geçerlilik tarihi geçmiş. Yeni bir revizyon oluşturun.",
+  quote_already_converted: "Bu teklif zaten satışa dönüştürülmüş.",
+  quote_version_mismatch: "Teklif siz bakarken değişti. Sayfayı yenileyip güncel versiyonu kontrol edin.",
+  sale_in_progress: "Bu teklif için şu anda başka bir satış işlemi sürüyor. Birkaç saniye sonra tekrar deneyin.",
+  self_approval_forbidden: "Kendi teklifinizi onaylayamazsınız.",
+  cancel_window_expired: "30 günlük iptal süresi geçti. İptal için satış müdürüne başvurun.",
+  invalid_state_transition: "Bu işlem kaydın şu anki durumunda yapılamaz. Sayfayı yenileyin.",
+  product_inactive: "Pasif bir ürün yeni teklife eklenemez.",
+  pdf_preview_unavailable: "Önizleme şu an üretilemiyor; birazdan tekrar deneyin. Teklif işlemleri etkilenmez.",
+  document_not_found: "PDF henüz hazırlanıyor. Birkaç saniye sonra tekrar deneyin.",
+  report_not_found: "Rapor hazır değil veya süresi dolmuş.",
 };
 
 /** Kullanıcıya gösterilecek Türkçe mesaj: bilinen kodlar sabit metin, diğerleri sunucunun `detail`'i. */

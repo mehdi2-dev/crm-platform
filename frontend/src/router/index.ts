@@ -25,7 +25,28 @@ const SCREENS: Record<string, { list: () => Promise<unknown>; detail?: () => Pro
     list: () => import("@/views/products/ProductListView.vue"),
     detail: () => import("@/views/products/ProductDetailView.vue"), detailTitle: "Ürün",
   },
+  quotes: {
+    list: () => import("@/views/quotes/QuoteListView.vue"),
+    detail: () => import("@/views/quotes/QuoteDetailView.vue"), detailTitle: "Teklif",
+  },
+  sales: {
+    list: () => import("@/views/sales/SaleListView.vue"),
+    detail: () => import("@/views/sales/SaleDetailView.vue"), detailTitle: "Satış",
+  },
+  tasks: { list: () => import("@/views/tasks/TaskListView.vue") },
 };
+
+// Teklif editörü: oluşturma ve revizyon (statik yol, `:id`'den önce eşleşir).
+const extraRoutes: RouteRecordRaw[] = [
+  {
+    path: "quotes/yeni", name: "quote-new", component: () => import("@/views/quotes/QuoteEditorView.vue"),
+    meta: { title: "Yeni teklif", permission: "quotes.create" },
+  },
+  {
+    path: "quotes/:id/revize", name: "quote-revise", component: () => import("@/views/quotes/QuoteEditorView.vue"),
+    meta: { title: "Teklif revizyonu", permission: "quotes.update" },
+  },
+];
 
 const moduleRoutes: RouteRecordRaw[] = ALL_ITEMS.flatMap((item) => {
   const screen = SCREENS[item.name];
@@ -59,6 +80,7 @@ export const routes: RouteRecordRaw[] = [
     component: () => import("@/layouts/AppShell.vue"),
     children: [
       { path: "", name: "home", component: () => import("@/views/HomeView.vue"), meta: { title: "Ana sayfa" } },
+      ...extraRoutes,
       ...moduleRoutes,
       { path: "yetkisiz", name: "forbidden", component: () => import("@/views/errors/ForbiddenView.vue"), meta: { title: "Yetkisiz" } },
       { path: ":path(.*)*", name: "not-found", component: () => import("@/views/errors/NotFoundView.vue"), meta: { title: "Sayfa bulunamadı" } },

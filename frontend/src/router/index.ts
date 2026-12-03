@@ -11,12 +11,41 @@ declare module "vue-router" {
   }
 }
 
-const moduleRoutes: RouteRecordRaw[] = ALL_ITEMS.map((item) => ({
-  path: item.path.slice(1),
-  name: item.name,
-  component: () => import("@/views/placeholder/ComingSoon.vue"),
-  meta: { title: item.label, permission: item.permission },
-}));
+// Ekranı hazır olan modüller; diğerleri sonraki adımlara kadar yer tutucu gösterir.
+const SCREENS: Record<string, { list: () => Promise<unknown>; detail?: () => Promise<unknown>; detailTitle?: string }> = {
+  leads: {
+    list: () => import("@/views/leads/LeadListView.vue"),
+    detail: () => import("@/views/leads/LeadDetailView.vue"), detailTitle: "Lead",
+  },
+  customers: {
+    list: () => import("@/views/customers/CustomerListView.vue"),
+    detail: () => import("@/views/customers/CustomerDetailView.vue"), detailTitle: "Müşteri",
+  },
+  products: {
+    list: () => import("@/views/products/ProductListView.vue"),
+    detail: () => import("@/views/products/ProductDetailView.vue"), detailTitle: "Ürün",
+  },
+};
+
+const moduleRoutes: RouteRecordRaw[] = ALL_ITEMS.flatMap((item) => {
+  const screen = SCREENS[item.name];
+  const meta = { title: item.label, permission: item.permission };
+  const routes: RouteRecordRaw[] = [{
+    path: item.path.slice(1),
+    name: item.name,
+    component: screen?.list ?? (() => import("@/views/placeholder/ComingSoon.vue")),
+    meta,
+  }];
+  if (screen?.detail) {
+    routes.push({
+      path: `${item.path.slice(1)}/:id`,
+      name: `${item.name}-detail`,
+      component: screen.detail,
+      meta: { ...meta, title: screen.detailTitle },
+    });
+  }
+  return routes;
+});
 
 export const routes: RouteRecordRaw[] = [
   {

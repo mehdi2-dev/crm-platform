@@ -23,3 +23,16 @@ export const ENTITY_TYPE: Record<string, string> = { lead: "Lead", customer: "M�
 export const STATUS_TONE: Record<string, "neutral" | "info" | "success" | "warning" | "danger"> = {
   new: "info", contacted: "info", qualified: "success", unqualified: "danger", converted: "success",
 };
+
+export const QUOTE_STATUS: Record<string, string> = {
+  draft: "Taslak", pending_approval: "Onay bekliyor", approved: "Onaylandı", rejected: "Reddedildi",
+  expired: "Süresi doldu", converted: "Satışa dönüştü", superseded: "Yeni versiyonla değişti",
+};
+export const QUOTE_TONE: Record<string, "neutral" | "info" | "success" | "warning" | "danger"> = {
+  draft: "neutral", pending_approval: "warning", approved: "success", rejected: "danger",
+  expired: "neutral", converted: "info", superseded: "neutral",
+};
+export const SALE_STATUS: Record<string, string> = { completed: "Tamamlandı", cancelled: "İptal edildi" };
+export const TASK_TYPE: Record<string, string> = { call: "Arama", meeting: "Toplantı", email: "E-posta", other: "Diğer" };
+export const TASK_PRIORITY: Record<string, string> = { low: "Düşük", medium: "Orta", high: "Yüksek" };
+export const TASK_STATUS: Record<string, string> = { open: "Açık", done: "Tamamlandı", cancelled: "İptal" };

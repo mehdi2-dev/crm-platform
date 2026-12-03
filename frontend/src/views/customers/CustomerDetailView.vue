@@ -10,6 +10,7 @@ import InfoList from "@/components/InfoList.vue";
 import ModalDialog from "@/components/ModalDialog.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
+import TaskPanel from "@/components/TaskPanel.vue";
 import { useUsers } from "@/composables/useUsers";
 import { useSessionStore } from "@/stores/session";
 import { useToastStore } from "@/stores/toast";
@@ -133,7 +134,7 @@ watch(id, load);
         <template #before><RouterLink to="/customers" class="back-link">← Müşteriler</RouterLink></template>
         <button v-if="can('update')" type="button" class="btn" @click="modal = 'edit'">Düzenle</button>
         <button v-if="can('assign')" type="button" class="btn" @click="openAssign">Devret</button>
-        <RouterLink v-if="can('create_quote')" :to="{ path: '/quotes', query: { new: '1', customer_id: customer.id } }" class="btn btn--primary">Teklif oluştur</RouterLink>
+        <RouterLink v-if="can('create_quote')" :to="{ path: '/quotes/yeni', query: { customer_id: customer.id } }" class="btn btn--primary">Teklif oluştur</RouterLink>
       </PageHeader>
       <ErrorBanner v-if="!modal" :error="actionError" />
 
@@ -149,6 +150,7 @@ watch(id, load);
           <ActivityPanel :id="customer.id" parent="customers" />
         </div>
         <aside class="stack">
+          <TaskPanel :customer-id="customer.id" />
           <section class="card">
             <div class="card__head">
               <h3>İletişim kişileri</h3>

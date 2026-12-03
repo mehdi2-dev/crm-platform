@@ -128,3 +128,119 @@ export interface UserSummary {
 }
 
 export type { Page };
+
+export interface QuoteLine {
+  line_no: number;
+  product_id: string;
+  sku: string;
+  product_name: string;
+  product_type: string;
+  category_name: string;
+  quantity: number;
+  unit_price: string;
+  vat_rate: string;
+  discount_rate: string;
+  line_subtotal: string;
+  line_discount: string;
+  line_net: string;
+  line_vat: string;
+  line_total: string;
+}
+
+export interface QuoteVersion {
+  version_no: number;
+  status: string;
+  valid_until: string;
+  currency: string;
+  header_discount_rate: string;
+  subtotal: string;
+  discount_total: string;
+  net_total: string;
+  vat_total: string;
+  grand_total: string;
+  effective_discount_rate: string;
+  notes: string | null;
+  approval_required: boolean | null;
+  discount_threshold: string | null;
+  decided_by: string | null;
+  decided_at: string | null;
+  decision_reason: string | null;
+  created_by: string;
+  created_at: string;
+  lines?: QuoteLine[];
+}
+
+export interface Quote {
+  id: string;
+  quote_number: string;
+  customer_id: string;
+  owner_id: string;
+  team_id: string | null;
+  status: string;
+  current_version_no: number;
+  created_at: string;
+  updated_at: string;
+  current_version?: QuoteVersion;
+  pdf_url?: string;
+  allowed_actions?: string[];
+}
+
+export interface SaleLine {
+  line_no: number;
+  product_id: string;
+  sku: string;
+  product_name: string;
+  product_type: string;
+  quantity: number;
+  unit_price: string;
+  vat_rate: string;
+  discount_rate: string;
+  line_net: string;
+  line_vat: string;
+  line_total: string;
+}
+
+export interface Sale {
+  id: string;
+  sale_number: string;
+  quote_id: string;
+  customer_id: string;
+  owner_id: string;
+  team_id: string | null;
+  status: "completed" | "cancelled";
+  currency: string;
+  subtotal: string;
+  discount_total: string;
+  net_total: string;
+  vat_total: string;
+  grand_total: string;
+  effective_discount_rate: string;
+  sold_at: string;
+  cancelled_at: string | null;
+  cancel_reason: string | null;
+  lines?: SaleLine[];
+  pdf_url?: string;
+  allowed_actions?: string[];
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  description: string | null;
+  type: string;
+  priority: "low" | "medium" | "high";
+  status: "open" | "done" | "cancelled";
+  due_at: string;
+  assignee_id: string;
+  team_id: string | null;
+  lead_id: string | null;
+  customer_id: string | null;
+  source: string;
+  overdue_notified_at: string | null;
+  completed_at: string | null;
+  cancelled_at: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+  overdue: boolean;
+}

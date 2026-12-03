@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import NavIcon from "@/components/NavIcon.vue";
+import NotificationBell from "@/components/NotificationBell.vue";
 import { visibleNavigation } from "@/navigation";
+import { useNotificationStore } from "@/stores/notifications";
 import { ROLE_LABELS, useSessionStore } from "@/stores/session";
 
 const session = useSessionStore();
@@ -23,7 +25,13 @@ const initials = computed(() =>
 
 watch(() => route.fullPath, () => (menuOpen.value = false));
 
+// Kabuk açıkken (oturum varken) bildirim bağlantısı açık tutulur.
+const notifications = useNotificationStore();
+onMounted(() => void notifications.start());
+onBeforeUnmount(() => notifications.stop());
+
 async function logout() {
+  notifications.stop();
   await session.logout();
   await router.replace({ name: "login" });
 }
@@ -57,6 +65,7 @@ async function logout() {
         </button>
         <h1 class="topbar__title">{{ route.meta.title }}</h1>
         <div class="user">
+          <NotificationBell />
           <span class="avatar" aria-hidden="true">{{ initials }}</span>
           <span class="user__text">
             <strong>{{ session.user?.full_name }}</strong>

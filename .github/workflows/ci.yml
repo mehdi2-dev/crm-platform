@@ -91,9 +91,26 @@ jobs:
       - run: uv sync --frozen --all-packages
       - run: uv run pytest backend/tests/integration services/notification-service/tests/integration services/pdf-service/tests/integration services/reporting-service/tests/integration
 
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
   build:
     runs-on: ubuntu-latest
-    needs: [lint, unit]
+    needs: [lint, unit, frontend]
     steps:
       - uses: actions/checkout@v4
       - name: Gateway yapılandırması (nginx -t)
@@ -150,5 +167,13 @@ jobs:
             APP_DIR=services/reporting-service
           push: false
           tags: crm-platform/reporting:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Frontend imajı
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          push: false
+          tags: crm-platform/frontend:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max

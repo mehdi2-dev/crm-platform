@@ -115,6 +115,14 @@ services:
     depends_on:
       crm-api:
         condition: service_healthy
+      frontend:
+        condition: service_started
+
+  frontend:
+    build:
+      context: ./frontend
+    image: crm-platform/frontend:dev
+    restart: unless-stopped
 
   postgres:
     image: postgres:16-alpine

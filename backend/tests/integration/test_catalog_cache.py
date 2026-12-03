@@ -30,7 +30,8 @@ def api(client):
 
 
 def catalog_keys(app) -> list[bytes]:
-    return list(app.state.container.redis.scan_iter("crm:catalog:v[0-9]*"))
+    """Yalnızca geçerli sürümün anahtarları; eski sürümler okunmaz, TTL ile düşer."""
+    return list(app.state.container.redis.scan_iter(f"crm:catalog:v{version(app)}:*"))
 
 
 def version(app) -> int:

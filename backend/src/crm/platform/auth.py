@@ -11,7 +11,8 @@ import uuid
 from collections.abc import Callable
 from typing import Annotated
 
-from fastapi import Depends, Request
+from fastapi import Depends, Request, Security
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from crm.shared.domain.access import Actor
 from crm.shared.domain.errors import Unauthenticated
@@ -21,19 +22,22 @@ from crm_common.jwt import TokenError, TokenVerifier
 ActorProvider = Callable[[uuid.UUID], Actor | None]
 
 
-def _bearer(request: Request) -> str:
-    header = request.headers.get("Authorization", "")
-    scheme, _, token = header.partition(" ")
-    if scheme.lower() != "bearer" or not token:
+# Swagger'da "Authorize" butonu ve OpenAPI'de bearer şeması için; hata yanıtını kendimiz üretiriz.
+_bearer_scheme = HTTPBearer(auto_error=False, bearerFormat="JWT")
+BearerCredentials = Annotated[HTTPAuthorizationCredentials | None, Security(_bearer_scheme)]
+
+
+def _bearer(credentials: HTTPAuthorizationCredentials | None) -> str:
+    if credentials is None or not credentials.credentials.strip():
         raise Unauthenticated("authentication_required", "Oturum açmanız gerekiyor.")
-    return token.strip()
+    return credentials.credentials.strip()
 
 
-def current_actor(request: Request) -> Actor:
+def current_actor(request: Request, credentials: BearerCredentials) -> Actor:
     container = request.app.state.container
     verifier: TokenVerifier = container.token_verifier
     try:
-        claims = verifier.verify(_bearer(request))
+        claims = verifier.verify(_bearer(credentials))
     except TokenError as exc:
         raise Unauthenticated(exc.code, "Oturum geçersiz veya süresi dolmuş.") from exc
     actor = container.actor_provider(claims.user_id)

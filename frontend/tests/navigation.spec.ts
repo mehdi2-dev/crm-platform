@@ -22,3 +22,13 @@ describe("role based menu", () => {
     expect(safeNext(undefined)).toBe("/");
   });
 });
+
+describe("routes", () => {
+  it("every menu item has a screen", async () => {
+    const { routes } = await import("@/router");
+    const { ALL_ITEMS } = await import("@/navigation");
+    const shell = routes.find((r) => r.path === "/")!;
+    const names = (shell.children ?? []).map((r) => r.name);
+    for (const item of ALL_ITEMS) expect(names).toContain(item.name);
+  });
+});

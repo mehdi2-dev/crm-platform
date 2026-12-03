@@ -8,7 +8,7 @@ kişi kendi işleminin bildirimini almaz; otomatik onaylanan teklif için bildir
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 
@@ -43,9 +43,15 @@ def _recipient(ref: dict | None) -> Recipient | None:
 
 def _money(value: Any) -> str:
     """Türkçe para biçimi: 321480.00 → 321.480,00 TL"""
-    number = Decimal(str(value)).quantize(Decimal("0.01"))
+    number = Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     whole, _, cents = f"{number:,.2f}".partition(".")
     return f"{whole.replace(',', '.')},{cents} TL"
+
+
+def _rate(value: Any) -> str:
+    """Türkçe oran biçimi: 18.00 → %18,00"""
+    number = Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return f"%{str(number).replace('.', ',')}"
 
 
 def _unique(recipients: list[Recipient | None], exclude: set[str]) -> list[Recipient]:
@@ -88,7 +94,7 @@ def _approval_requested(p: dict) -> list[PlannedNotification]:
     customer = (p.get("customer") or {}).get("display_name") or ""
     body = (
         f"{owner}, {customer} için {p['quote_number']} numaralı teklifi onaya gönderdi. "
-        f"İndirim %{p['effective_discount_rate']} (eşik %{p['discount_threshold']}), "
+        f"İndirim {_rate(p['effective_discount_rate'])} (eşik {_rate(p['discount_threshold'])}), "
         f"toplam {_money(p['grand_total'])}."
     )
     return [

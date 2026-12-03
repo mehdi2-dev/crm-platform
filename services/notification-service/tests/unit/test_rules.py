@@ -8,7 +8,7 @@ from notification_service.application.use_cases import (
     PendingEmail,
     send_pending_emails,
 )
-from notification_service.domain.rules import UnknownEvent, _money, plan
+from notification_service.domain.rules import UnknownEvent, _money, _rate, plan
 
 AYSE = {"user_id": str(uuid.uuid4()), "full_name": "Ayşe Yılmaz", "email": "ayse@firma.com"}
 CAN = {"user_id": str(uuid.uuid4()), "full_name": "Can Demir", "email": "can@firma.com"}
@@ -157,3 +157,8 @@ def test_email_retry_with_backoff_then_failed():
     store = FakeStore(attempts=MAX_EMAIL_ATTEMPTS - 1)
     send_pending_emails(store, BrokenMailer(), now)
     assert store.result == ("failed", None)  # 5. deneme de başarısız → kalıcı failed
+
+
+def test_turkish_rate_format():
+    assert _rate("18.00") == "%18,00"
+    assert _rate("14.125") == "%14,13"

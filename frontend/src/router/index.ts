@@ -11,7 +11,7 @@ declare module "vue-router" {
   }
 }
 
-// Ekranı hazır olan modüller; diğerleri sonraki adımlara kadar yer tutucu gösterir.
+// Her menü öğesinin liste ekranı ve varsa detay ekranı.
 const SCREENS: Record<string, { list: () => Promise<unknown>; detail?: () => Promise<unknown>; detailTitle?: string }> = {
   leads: {
     list: () => import("@/views/leads/LeadListView.vue"),
@@ -34,10 +34,18 @@ const SCREENS: Record<string, { list: () => Promise<unknown>; detail?: () => Pro
     detail: () => import("@/views/sales/SaleDetailView.vue"), detailTitle: "Satış",
   },
   tasks: { list: () => import("@/views/tasks/TaskListView.vue") },
+  reports: { list: () => import("@/views/reports/ReportListView.vue") },
+  users: { list: () => import("@/views/admin/UsersView.vue") },
+  audit: { list: () => import("@/views/admin/AuditView.vue") },
+  system: { list: () => import("@/views/admin/SystemStatusView.vue") },
 };
 
-// Teklif editörü: oluşturma ve revizyon (statik yol, `:id`'den önce eşleşir).
+// Teklif editörü: oluşturma ve revizyon (statik yol, `:id`'den önce eşleşir); bildirimler.
 const extraRoutes: RouteRecordRaw[] = [
+  {
+    path: "notifications", name: "notifications",
+    component: () => import("@/views/notifications/NotificationListView.vue"), meta: { title: "Bildirimler" },
+  },
   {
     path: "quotes/yeni", name: "quote-new", component: () => import("@/views/quotes/QuoteEditorView.vue"),
     meta: { title: "Yeni teklif", permission: "quotes.create" },
@@ -54,7 +62,7 @@ const moduleRoutes: RouteRecordRaw[] = ALL_ITEMS.flatMap((item) => {
   const routes: RouteRecordRaw[] = [{
     path: item.path.slice(1),
     name: item.name,
-    component: screen?.list ?? (() => import("@/views/placeholder/ComingSoon.vue")),
+    component: screen!.list,
     meta,
   }];
   if (screen?.detail) {

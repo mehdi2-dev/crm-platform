@@ -89,7 +89,8 @@ uv run ruff check . && uv run ruff format --check .
 (cd backend && uv run lint-imports)           # hexagonal katman kuralları (her servis kendi klasöründe)
 uv run pytest libs backend/tests/unit services/*/tests/unit          # birim testler
 uv run pytest backend/tests/integration services/*/tests/integration # gerçek PostgreSQL, RabbitMQ, Redis
-E2E_BASE_URL=http://localhost:8080 uv run pytest tests/e2e             # çalışan compose'a gateway üzerinden
+E2E_BASE_URL=http://localhost:8080 uv run --all-packages pytest tests/e2e   # gateway, IDOR, uçtan uca (çalışan compose)
+E2E_OUTAGE=1 E2E_BASE_URL=http://localhost:8080 uv run --all-packages pytest tests/e2e  # + kesinti/DLQ (container durdurur)
 tests/api-collections/run.sh                  # api-test-platform koleksiyonları (tests/api-collections/README.md)
 ```
 

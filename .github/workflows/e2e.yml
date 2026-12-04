@@ -1,7 +1,8 @@
 name: E2E
 
-# Compose ayağa kalkar, demo verisi yüklenir; gateway smoke testleri ve api-test-platform
-# koleksiyonları gerçek servislere karşı koşar (mimari.md §7, CRM-60).
+# Compose ayağa kalkar, demo verisi yüklenir; api-test-platform koleksiyonları, gateway,
+# IDOR, uçtan uca (AC-01) ve kesinti senaryoları gerçek servislere karşı koşar
+# (mimari.md §13–14, ADR-0020; CRM-60, CRM-61).
 on:
   pull_request:
   push:
@@ -53,16 +54,20 @@ jobs:
       - name: Demo verisi
         run: docker compose exec -T crm-api python -m crm.entrypoints.cli seed-demo
 
-      - name: Gateway smoke testleri
-        run: E2E_BASE_URL=$BASE uv run --all-packages pytest tests/e2e -q
       - name: API koleksiyonları
         run: ATP_DIR=.atp/backend BASE_URL=$BASE/api/v1 tests/api-collections/run.sh
+      # Gateway, IDOR, AC-01 akışı; en sonda container durduran kesinti senaryoları
+      - name: E2E testleri (gateway, IDOR, uçtan uca, kesinti)
+        if: ${{ !cancelled() }} # koleksiyonlar kalsa da çalışsın
+        run: >-
+          E2E_BASE_URL=$BASE E2E_OUTAGE=1
+          uv run --all-packages pytest tests/e2e -q --junitxml=tests/api-collections/reports/pytest-e2e.xml
 
-      - name: Koleksiyon raporları
+      - name: Test raporları (JUnit)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: api-collections-junit
+          name: e2e-junit
           path: tests/api-collections/reports/
           if-no-files-found: ignore
       - name: Servis logları (hata olursa)

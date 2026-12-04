@@ -637,11 +637,11 @@ sequenceDiagram
 | Application unit | Use case'ler sahte portlarla (in-memory repository; sahte EventPublisher = **in-process sync adapter**: event kuyruğa gitmeden aynı process'te hemen işlenir/kaydedilir; sahte `QuotePreviewRenderer`) | pytest |
 | Integration | Repository'ler, migration'lar, constraint'ler, partial unique index'ler, outbox yazımı, relay, consumer çatısı | **Gerçek PostgreSQL 16 ve RabbitMQ 4.4** (CI service container'ları); SQLite kullanılmaz (FOR UPDATE, partial index, CHECK davranışı) |
 | Eş zamanlılık | Aynı teklif iki paralel bağlantıdan satış → tek satış + 409; aynı ürünü içeren iki teklif toplam stoğu aşacak şekilde → stok ≥ 0 | İki ayrı DB bağlantısı + barrier |
-| Kesinti senaryoları | RabbitMQ kapalıyken işlem → outbox'ta bekler, açılınca yayınlanır; PDF/Notification kapalıyken işlem → servis açılınca işlenir; aynı mesaj iki kez → tek kayıt; hep hata veren handler → 3 deneme sonra DLQ; `pdf-rpc` + `pdf-worker` kapalı → önizleme 503, teklif 201, PDF event'i kuyrukta; servis kapalıyken system-status 200 + `down` | Compose ortamı, container durdur/başlat |
+| Kesinti senaryoları | RabbitMQ kapalıyken işlem → outbox'ta bekler, açılınca yayınlanır; PDF/Notification kapalıyken işlem → servis açılınca işlenir; aynı mesaj iki kez → tek kayıt; hep hata veren handler → 3 deneme sonra DLQ; `pdf-rpc` + `pdf-worker` kapalı → önizleme 503, teklif 201, PDF event'i kuyrukta; servis kapalıyken system-status 200 + `down` | `tests/e2e/test_outage.py`: compose'da container durdur/başlat (`E2E_OUTAGE=1`), RabbitMQ'ya doğrudan yayın |
 | Sözleşme | Producer çıktısı `crm_contracts` şemasına uyar; consumer örnek payload'ları kabul eder | JSON Schema |
-| Yetki (IDOR) | Route listesinden üretilen parametrik test: 2 ekip × 2 temsilci; liste, detay, güncelleme, alt kaynak, PDF, rapor; yeni route kapsanmazsa test kırılır | pytest + API |
+| Yetki (IDOR) | Route listesinden üretilen parametrik test: 2 ekip × 2 temsilci; liste, detay, güncelleme, alt kaynak, PDF, rapor; yeni route kapsanmazsa test kırılır. Kapsam dışı kayıt 404; rol yetkisi yoksa 403, ancak var olmayan kayıtta da aynı 403 dönmeli (varlık sızmaz) | `tests/e2e/test_idor.py` (OpenAPI'den) |
 | API koleksiyonları | Giriş/token aktarımı, lead→teklif→onay→satış akışı ve tutarlar, negatif senaryolar (yetkisiz erişim, başka ekibin kaydı 404, onaysız/ikinci satış 409, geçmiş tarihli teklif 422, mükerrer lead 409) | api-test-platform `run-collection` komutu; koleksiyonlar `tests/api-collections/` (platformdan içe aktarılabilir) |
-| Uçtan uca | AC-01 demo senaryosu | Compose + API koleksiyonu |
+| Uçtan uca | AC-01 demo senaryosu ve event zinciri (onay bildirimi, nihai teklif ve satış PDF'i, satış bildirimi, Excel rapor) | `tests/e2e/test_demo_flow.py` + API koleksiyonu |
 
 ## 14. CI/CD (GitHub Actions)
 
@@ -652,7 +652,7 @@ sequenceDiagram
 | integration | PostgreSQL 16, RabbitMQ 4.4, Redis 8 service container'ları ile `pytest tests/integration` | PR, main |
 | frontend | `npm ci`, lint, unit test, `vite build` (Node 24) | PR, main |
 | build | Her servis için Docker image build (main'de GHCR'a push) | PR (build), main (push) |
-| e2e (`e2e.yml`) | Compose ayağa kalkar, demo verisi yüklenir; gateway smoke testleri ve api-test-platform koleksiyonları (JUnit raporu artifact olarak); kesinti senaryoları CRM-61 | PR, main, her gece |
+| e2e (`e2e.yml`) | Compose ayağa kalkar, demo verisi yüklenir; api-test-platform koleksiyonları, ardından `tests/e2e` (gateway, IDOR, AC-01, kesinti); JUnit raporları artifact | PR, main, her gece |
 
 ## 15. Senkron ve asenkron: üç eksen
 

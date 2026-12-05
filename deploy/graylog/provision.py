@@ -156,7 +156,7 @@ def main() -> None:
     ensure_input()
     ensure_pipeline()
     ensure_processor_order()
-    print("Graylog hazır: http://localhost:9000  (kullanıcı: admin)")
+    print("Graylog hazır: http://logs.localhost:8080  (kullanıcı: admin)")
     print("Kayıtlı arama önerileri:")
     for title, query in SEARCHES.items():
         print(f"  {title}: {query}")

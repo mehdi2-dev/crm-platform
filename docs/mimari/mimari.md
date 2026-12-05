@@ -356,6 +356,8 @@ Hata eşleme: domain hataları `platform` katmanındaki tek bir exception handle
 
 Gateway, gelen `X-Correlation-ID` yoksa `$request_id` ile üretir ve upstream'e iletir; güvenlik header'larını (CSP, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`) ekler; `client_max_body_size 1m`. Servislerin health uçları gateway'den dışarı açılmaz. Dosya indirmede token URL'de taşınmaz; SPA `fetch` + `Authorization` header'ı ile blob indirir ([ADR-0015](../adr/0015-dosya-indirme-ve-gateway.md)).
 
+Yerel ortamda gateway gelen adrese göre de yönlendirir: `crm.localhost` (ve `localhost`) uygulama, `mail.localhost` Mailpit, `rabbitmq.localhost` RabbitMQ yönetim arayüzü, `logs.localhost` Graylog. Bu yardımcı arayüzlere uygulamanın sıkı CSP'si uygulanmaz; gateway yalnızca 127.0.0.1'e açık olduğu için dışarıdan erişilemez (CRM-69).
+
 ## 8. Dağıtım (Docker Compose)
 
 | Grup | Container'lar | Not |

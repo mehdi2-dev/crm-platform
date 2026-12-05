@@ -76,12 +76,23 @@ cp .env.example .env
 ./deploy/scripts/gen-jwt-keys.sh    # JWT RS256 anahtar çifti (secrets/, repoya girmez)
 docker compose up -d --build        # gateway, tüm servisler, PostgreSQL, RabbitMQ, Redis, Mailpit
 docker compose exec crm-api python -m crm.entrypoints.cli seed-demo   # demo kullanıcı ve ekipler
-open http://localhost:8080          # arayüz; API belgeleri: http://localhost:8080/api/docs
+open http://crm.localhost:8080      # arayüz; API belgeleri: http://crm.localhost:8080/api/docs
 ```
 
 Demo kullanıcıları (parola `.env`'deki `SEED_PASSWORD`): `admin@demo.crm.local`; yöneticiler `can.demir@…`, `elif.sahin@…`; temsilciler `ayse.yilmaz@…`, `mert.kaya@…`, `burak.ozturk@…`, `zeynep.arslan@…` (hepsi `@demo.crm.local`). Gerçek ortamda demo yerine `python -m crm.entrypoints.cli create-admin --email … --name …` kullanılır.
 
-Tüm istekler gateway'den geçer (http://localhost:8080): `/api/` CRM, `/api/v1/notifications` ve `/ws` bildirim, `/files/pdf/` PDF, `/files/reports/` raporlar. Servislerin kendi portları dışarı açık değildir. Yardımcı arayüzler: RabbitMQ http://localhost:15672, e-posta kutusu (Mailpit) http://localhost:8025, bildirim API belgeleri http://localhost:8080/api/v1/notifications/docs.
+Tüm istekler gateway'den geçer (http://crm.localhost:8080; `localhost:8080` de aynı yere gider): `/api/` CRM, `/api/v1/notifications` ve `/ws` bildirim, `/files/pdf/` PDF, `/files/reports/` raporlar. Servislerin kendi portları dışarı açık değildir.
+
+Yerel arayüzler port yerine isimle açılır; `*.localhost` adresleri macOS ve Linux'ta hosts dosyası gerekmeden bilgisayarın kendisine çözülür. Gateway gelen adrese göre yönlendirir (`deploy/nginx/nginx.conf`):
+
+| Adres | Arayüz |
+|---|---|
+| http://crm.localhost:8080 | CRM uygulaması; API belgeleri `/api/docs`, bildirim API belgeleri `/api/v1/notifications/docs` |
+| http://mail.localhost:8080 | E-posta kutusu (Mailpit) |
+| http://rabbitmq.localhost:8080 | RabbitMQ yönetim arayüzü |
+| http://logs.localhost:8080 | Graylog (yalnızca observability profili açıkken; kapalıyken 503) |
+
+Eski portlar (RabbitMQ 15672, Mailpit 8025, Graylog 9000) da açık kalır.
 
 ```bash
 uv sync --all-packages                        # bağımlılıklar ve workspace paketleri (uv.lock)
@@ -89,8 +100,8 @@ uv run ruff check . && uv run ruff format --check .
 (cd backend && uv run lint-imports)           # hexagonal katman kuralları (her servis kendi klasöründe)
 uv run pytest libs backend/tests/unit services/*/tests/unit          # birim testler
 uv run pytest backend/tests/integration services/*/tests/integration # gerçek PostgreSQL, RabbitMQ, Redis
-E2E_BASE_URL=http://localhost:8080 uv run --all-packages pytest tests/e2e   # gateway, IDOR, uçtan uca (çalışan compose)
-E2E_OUTAGE=1 E2E_BASE_URL=http://localhost:8080 uv run --all-packages pytest tests/e2e  # + kesinti/DLQ (container durdurur)
+E2E_BASE_URL=http://crm.localhost:8080 uv run --all-packages pytest tests/e2e   # gateway, IDOR, uçtan uca (çalışan compose)
+E2E_OUTAGE=1 E2E_BASE_URL=http://crm.localhost:8080 uv run --all-packages pytest tests/e2e  # + kesinti/DLQ (container durdurur)
 tests/api-collections/run.sh                  # api-test-platform koleksiyonları (tests/api-collections/README.md)
 ```
 
@@ -114,6 +125,6 @@ Graylog ayrı bir profilde çalışır (~2 GB ek bellek); kapalıyken loglar `do
 docker compose --profile observability -f compose.yml -f compose.observability.yml up -d
 ```
 
-Arayüz: http://localhost:9000 (kullanıcı `admin`, parola `.env`'deki `GRAYLOG_ROOT_PASSWORD`). Tüm servisler tek satır JSON log yazar; Graylog bunları `service`, `level`, `correlation_id`, `event_type` gibi alanlara ayırır. Bir isteğin tüm servislerdeki izi, yanıt başlığındaki `X-Correlation-ID` ile aranır: `correlation_id:"<id>"`. Parola, token ve TC kimlik numarası gibi alanlar loglara maskelenerek yazılır.
+Arayüz: http://logs.localhost:8080 (ya da http://localhost:9000; kullanıcı `admin`, parola `.env`'deki `GRAYLOG_ROOT_PASSWORD`). Tüm servisler tek satır JSON log yazar; Graylog bunları `service`, `level`, `correlation_id`, `event_type` gibi alanlara ayırır. Bir isteğin tüm servislerdeki izi, yanıt başlığındaki `X-Correlation-ID` ile aranır: `correlation_id:"<id>"`. Parola, token ve TC kimlik numarası gibi alanlar loglara maskelenerek yazılır.
 
 DLQ inceleme: `docker compose exec crm-consumer crm-dlq list <kuyruk>` (ayrıntı: [events.md §5.3](docs/api/events.md#53-dlq-inceleme-ve-yeniden-işleme-ac-07)).

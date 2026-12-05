@@ -7,6 +7,7 @@ yan etkileri bekler: outbox → RabbitMQ → Notification, PDF ve Reporting serv
 from __future__ import annotations
 
 import datetime as dt
+from zoneinfo import ZoneInfo
 
 import pytest
 from e2e_support import API, create_customer, create_quote, eventually, notifications
@@ -14,6 +15,9 @@ from e2e_support import API, create_customer, create_quote, eventually, notifica
 pytestmark = pytest.mark.e2e
 
 CHAIN = 90  # sn: relay + consumer + PDF üretimi
+# Rapor filtresindeki tarihler İstanbul günüdür; CI makinesi UTC'de çalışır ve
+# 21:00–24:00 (UTC) arasında iki tarih farklıdır.
+ISTANBUL = ZoneInfo("Europe/Istanbul")
 
 
 def _pdf(user, path: str) -> bool:
@@ -47,7 +51,7 @@ def test_lead_to_sale_with_event_chain(users):
     eventually(lambda: notifications(can, sale["id"], "sale_completed"), CHAIN)
 
     # 5. Satış raporu (Reporting Service) bu satışı içerir ve indirilebilir
-    today = dt.date.today().isoformat()
+    today = dt.datetime.now(ISTANBUL).date().isoformat()
     report = ayse.ok(
         "POST",
         f"{API}/reports",

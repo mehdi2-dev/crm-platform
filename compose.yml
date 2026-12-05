@@ -34,7 +34,7 @@ x-notification-app: &notification-app
     NOTIFICATION_JWT_PUBLIC_KEYS: k1=/run/secrets/jwt_public.pem
     NOTIFICATION_SMTP_HOST: mailpit
     NOTIFICATION_SMTP_PORT: "1025"
-    NOTIFICATION_ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080}
+    NOTIFICATION_ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://crm.localhost:8080,http://localhost:8080}
     NOTIFICATION_LOG_LEVEL: ${LOG_LEVEL:-INFO}
   volumes:
     - ./secrets/jwt_public.pem:/run/secrets/jwt_public.pem:ro

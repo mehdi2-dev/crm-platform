@@ -2,7 +2,7 @@
 
 Potansiyel müşteriden satışa kadar tüm süreci yöneten web tabanlı CRM uygulaması. Ana uygulama **modüler monolith + hexagonal mimari** ile, yardımcı işler (bildirim, PDF, raporlama) **RabbitMQ** üzerinden haberleşen bağımsız servislerle geliştirilir.
 
-> Durum: Mimari tasarım 1 Aralık 2026'da onaylandı. Geliştirme modül modül ilerliyor: önce mimari iskelet ve altyapı, sonra kimlik/giriş, ardından iş modülleri.
+> Durum: 7 Aralık 2026'da teslim edildi. Kurulum, demo senaryosu, kabul kriterleri kontrol listesi ve bilinen kısıtlar: **[docs/teslim/README.md](docs/teslim/README.md)**
 
 ## Modüller
 
@@ -13,7 +13,7 @@ Potansiyel müşteriden satışa kadar tüm süreci yöneten web tabanlı CRM uy
 | **PDF Service** | Teklif ve satış belgelerinin arka planda üretilmesi |
 | **Reporting Service** | Büyük raporlar ve filtreli Excel çıktıları |
 
-## Planlanan teknoloji yığını
+## Teknoloji yığını
 
 - **Backend:** Python 3.12, FastAPI, SQLAlchemy 2.1 (senkron, psycopg3), Alembic, Pydantic 2, OpenAPI/Swagger
 - **Veritabanı:** PostgreSQL 16 (servis başına ayrı veritabanı ve kullanıcı)
@@ -40,8 +40,12 @@ services/
   pdf-service/               PDF servisi
   reporting-service/         Rapor servisi
 frontend/                    Vue arayüzü
-deploy/                      PostgreSQL init (servis başına veritabanı ve kullanıcı)
+deploy/                      nginx gateway, PostgreSQL init (servis başına veritabanı), Graylog, anahtar scripti
+tests/
+  e2e/                       Çalışan compose'a karşı gateway, yetki (IDOR), uçtan uca ve kesinti testleri
+  api-collections/           api-test-platform koleksiyonları
 docs/
+  teslim/                    Teslim paketi: kurulum, demo, kabul kontrol listesi, OpenAPI
   analiz/                    Gereksinimler, kullanım senaryoları, iş kuralları
   mimari/                    Mimari ve ER diyagramları
   adr/                       Mimari karar kayıtları
@@ -59,13 +63,6 @@ docs/
 | `SaleCompleted` | Bildirim ve raporlama |
 | `ReportRequested` | Arka planda Excel raporu |
 | `TaskOverdue` | Gecikme bildirimi |
-
-## Geliştirme aşamaları
-
-1. **Analiz:** gereksinimler, kullanım senaryoları, ER diyagramı, mimari tasarım
-2. **Ana CRM:** kimlik, yetki, müşteri, lead, ürün, teklif, satış, görev modülleri
-3. **Entegrasyon:** RabbitMQ, yardımcı servisler, Redis, bildirimler
-4. **Tamamlama:** frontend, raporlar, hata senaryoları, testler, deployment
 
 ## Geliştirme
 
